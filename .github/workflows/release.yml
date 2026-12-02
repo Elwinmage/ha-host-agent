@@ -137,9 +137,11 @@ jobs:
             custom_components/host_agent/agent/host-agent.pyz.sha256 \
             --title "v${VERSION}" --generate-notes --verify-tag "${flags[@]}"
 
-      # GitHub sometimes creates the release without adding it to the listing
+      # GitHub sometimes publishes the release without adding it to the listing
       # behind /releases and the Releases page, which is what HACS reads: the
-      # release is then only reachable by tag. Re-saving it forces a re-index.
+      # release is then only reachable by tag (/releases/tags/vX) and through
+      # /releases/latest. A no-op PATCH changes nothing, so the nudge below
+      # really flips the prerelease flag back and forth to force a re-index.
       - name: Make sure the release shows up in the listing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -149,14 +151,21 @@ jobs:
             gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=20" \
               --jq '.[].tag_name' | grep -qx "v${VERSION}"
           }
-          for attempt in 1 2 3 4 5; do
+          nudge() {
+            gh release edit "v${VERSION}" --prerelease >/dev/null
+            sleep 5
+            gh release edit "v${VERSION}" --prerelease=false --latest >/dev/null
+          }
+          for attempt in 1 2 3; do
             if listed; then
               echo "release v${VERSION} is listed"
               exit 0
             fi
-            echo "::warning::release v${VERSION} is missing from the listing (attempt ${attempt}), re-saving it"
-            gh release edit "v${VERSION}" --draft=false
+            echo "::warning::release v${VERSION} missing from the listing (attempt ${attempt}), forcing a re-index"
+            nudge
             sleep 20
           done
-          echo "::error::release v${VERSION} is published but absent from the listing: HACS will not see it"
+          # The release itself is complete (tag, notes and assets are published):
+          # only GitHub's listing index is stale, which HACS cannot see past.
+          echo "::error::release v${VERSION} is published but absent from the listing: HACS will not see it until GitHub re-indexes it"
           exit 1
