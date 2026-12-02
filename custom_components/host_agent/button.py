@@ -1,4 +1,4 @@
-"""Buttons: restart the agent, reboot the host, wake it up, update the host's packages."""
+"""Buttons: restart the agent, reboot or suspend the host, wake it up, update its packages."""
 
 from __future__ import annotations
 
@@ -26,8 +26,9 @@ async def async_setup_entry(
         entities.append(RebootHostButton(runtime))
     if entry.options.get(CONF_ALLOW_UPGRADE):
         entities.append(UpgradePackagesButton(runtime))
+    # Suspending only makes sense when the host can be woken up again from here
     if entry.options.get(CONF_WAKE_ON_LAN) and wake_supported(dict(entry.data)):
-        entities.append(WakeHostButton(runtime))
+        entities.extend([WakeHostButton(runtime), SuspendHostButton(runtime)])
     async_add_entities(entities)
 
 
@@ -68,6 +69,23 @@ class RebootHostButton(_CardButton):
 
     async def async_press(self) -> None:
         await self.runtime.async_reboot()
+
+
+class SuspendHostButton(_CardButton):
+    """Suspends the host to RAM; only offered on hosts that Wake-on-LAN can bring back."""
+
+    _attr_icon = "mdi:sleep"
+    action = "suspend"
+
+    def __init__(self, runtime: HostAgentRuntime) -> None:
+        super().__init__(runtime, "suspend_host")
+
+    @property
+    def available(self) -> bool:
+        return self.runtime.agent.online is True
+
+    async def async_press(self) -> None:
+        await self.runtime.async_suspend()
 
 
 class WakeHostButton(_CardButton):

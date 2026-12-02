@@ -112,7 +112,7 @@ optie aan staat). Een update:
 
 | Menu | Instellingen |
 |---|---|
-| General | taal, automatische updates van de agent, *herstartknop* (optioneel), *Wake-on-LAN* wanneer de host offline is (optioneel, optioneel broadcastadres; niet aangeboden voor Raspberry Pi), *knop voor pakketupgrades* (optioneel, apt-hosts) |
+| General | taal, automatische updates van de agent, *herstartknop* (optioneel), *Wake-on-LAN* wanneer de host offline is, met een *slaapstandknop* (optioneel, optioneel broadcastadres; niet aangeboden voor Raspberry Pi), *knop voor pakketupgrades* (optioneel, apt-hosts) |
 | Disks | SMART-leesinterval, temperatuurdrempels, planning van de zelftests (kort / lang / tijdvenster / voortgang), genegeerde schijven |
 | Filesystems | koppelpunten die gekoppeld moeten zijn, te bewaken koppelpunten, drempels voor gebruikte ruimte |
 | dirvish backups | banks (standaard: `master.conf`), genegeerde vaults, maximale leeftijd, lengte van de tijdlijn, afhandeling van rsync-code 24 |
@@ -144,6 +144,7 @@ show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # stan
 default_state: expanded     # expanded | collapsed bij het laden (de pijl schakelt om, wordt niet onthouden)
 auto_expand_critical: false # automatisch uitklappen wanneer er een kritiek probleem opduikt
 show_restart: true          # herstartknop (vereist de herstartoptie van de integratie)
+show_suspend: true          # slaapstandknop (wordt met Wake-on-LAN aangemaakt)
 ```
 
 - ingeklapte weergave: gekleurde kop (groen / oranje / rood) en alleen de alarmen;
@@ -162,6 +163,11 @@ show_restart: true          # herstartknop (vereist de herstartoptie van de inte
   Hosts die vóór deze versie zijn geïnstalleerd, moeten één keer opnieuw worden geauthenticeerd om het bijgewerkte hulpprogramma te krijgen;
 - Wake-on-LAN-knop wanneer de host offline is: magic packet dat alleen vanaf deze Home Assistant wordt verstuurd
   (zelfde LAN; het kan niet door een VPN);
+- slaapstandknop (bevestiging) op dezelfde hosts: voert `host-agent-admin suspend` uit
+  (`systemctl suspend`), geweigerd tijdens een dirvish-back-up of een pakketupgrade. De
+  offlinemelding blijft onderdrukt zolang de host slaapt, en de Wake-on-LAN-knop wekt hem.
+  Hosts die voor deze versie zijn geïnstalleerd, moeten eenmaal opnieuw worden geauthenticeerd
+  om de bijgewerkte helper te krijgen;
 - schijven: zelftestpictogram dat naar de knoppen voor de korte / lange test leidt (de lange test vraagt om
   bevestiging);
 - kernelwaarschuwingen (beheerders): een categorie negeren of per host een drempel instellen vanuit het

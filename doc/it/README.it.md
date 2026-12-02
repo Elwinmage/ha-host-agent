@@ -112,7 +112,7 @@ l'opzione è attiva). Un aggiornamento:
 
 | Menu | Impostazioni |
 |---|---|
-| General | lingua, aggiornamenti automatici dell'agente, *pulsante di riavvio* (facoltativo), *Wake-on-LAN* quando è offline (facoltativo, indirizzo di broadcast opzionale; non proposto per Raspberry Pi), *pulsante di aggiornamento dei pacchetti* (facoltativo, host apt) |
+| General | lingua, aggiornamenti automatici dell'agente, *pulsante di riavvio* (facoltativo), *Wake-on-LAN* quando è offline, con un *pulsante di sospensione* (facoltativo, indirizzo di broadcast opzionale; non proposto per Raspberry Pi), *pulsante di aggiornamento dei pacchetti* (facoltativo, host apt) |
 | Disks | intervallo di lettura SMART, soglie di temperatura, pianificazione degli autotest (breve / lungo / fascia oraria / avanzamento), dischi ignorati |
 | Filesystems | punti di mount che devono essere montati, punti di mount da sorvegliare, soglie di spazio usato |
 | dirvish backups | bank (predefinito: `master.conf`), vault ignorati, età massima, lunghezza della cronologia, gestione del codice 24 di rsync |
@@ -144,6 +144,7 @@ show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # pred
 default_state: expanded     # expanded | collapsed al caricamento (la freccia commuta, non viene memorizzato)
 auto_expand_critical: false # aprire automaticamente quando compare un problema critico
 show_restart: true          # pulsante di riavvio (richiede l'opzione di riavvio dell'integrazione)
+show_suspend: true          # pulsante di sospensione (creato con il Wake-on-LAN)
 ```
 
 - vista compressa: intestazione colorata (verde / arancione / rosso) e soltanto gli allarmi;
@@ -162,6 +163,11 @@ show_restart: true          # pulsante di riavvio (richiede l'opzione di riavvio
   Gli host installati prima di questa versione vanno riautenticati una volta per ricevere il programma di supporto aggiornato;
 - pulsante Wake-on-LAN quando l'host è offline: magic packet inviato soltanto da questo Home Assistant
   (stessa LAN; non può attraversare una VPN);
+- pulsante di sospensione (conferma) sugli stessi host: esegue `host-agent-admin suspend`
+  (`systemctl suspend`), rifiutato durante un backup dirvish o un aggiornamento dei pacchetti.
+  L'avviso di host offline resta silenziato per tutto il tempo in cui l'host dorme, e il pulsante
+  Wake-on-LAN lo risveglia. Gli host installati prima di questa versione devono essere
+  riautenticati una volta per ricevere l'helper aggiornato;
 - dischi: icona dell'autotest che porta ai pulsanti di test breve / lungo (il test lungo chiede
   conferma);
 - avvisi del kernel (utenti amministratori): ignorare una categoria o impostare una soglia per host a partire dal

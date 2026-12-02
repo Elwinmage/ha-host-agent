@@ -21,7 +21,7 @@ export class HostAgentCard extends LitElement {
   @state() private config?: HostAgentCardConfig;
   // Ephemeral: back to the configured default when the card is reloaded
   @state() private expanded = true;
-  // Pending confirmation ("reboot", "<disk>:long") and open panels
+  // Pending confirmation ("reboot", "suspend", "<disk>:long") and open panels
   @state() private confirming?: string;
   @state() private diskMenu?: string;
   @state() private ruleEditor?: { category: string; threshold: string };
@@ -211,7 +211,7 @@ export class HostAgentCard extends LitElement {
           </div>
         </div>
         <div class="actions">
-          ${this.renderWake(model)} ${this.renderReboot(model)}
+          ${this.renderWake(model)} ${this.renderSuspend(model)} ${this.renderReboot(model)}
           ${model.refresh
             ? html`<button
                 class="icon-button"
@@ -245,6 +245,37 @@ export class HostAgentCard extends LitElement {
       @click=${(ev: Event) => this.press(model.wake, ev)}
     >
       <ha-icon icon="mdi:power"></ha-icon>
+    </button>`;
+  }
+
+  /** Suspend the host, after a confirmation; only on Wake-on-LAN hosts, so it can come back. */
+  private renderSuspend(model: HostModel): TemplateResult | typeof nothing {
+    if (model.offline || !model.suspend || this.config?.show_suspend === false) return nothing;
+    if (this.confirming === "suspend") {
+      return html`<span class="confirm">
+        ${this.t("suspend_confirm")}
+        <button
+          class="btn danger"
+          @click=${async (ev: Event) => {
+            this.disarm();
+            await this.press(model.suspend, ev);
+          }}
+        >
+          ${this.t("confirm")}
+        </button>
+        <button class="btn" @click=${() => this.disarm()}>${this.t("cancel")}</button>
+      </span>`;
+    }
+    return html`<button
+      class="icon-button"
+      title=${this.t("suspend")}
+      ?disabled=${model.suspend.state === "unavailable"}
+      @click=${(ev: Event) => {
+        ev.stopPropagation();
+        this.arm("suspend");
+      }}
+    >
+      <ha-icon icon="mdi:sleep"></ha-icon>
     </button>`;
   }
 

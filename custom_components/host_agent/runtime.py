@@ -95,6 +95,10 @@ class HostAgentRuntime:
         self._auto_timer: CALLBACK_TYPE | None = None
         # monotonic time until which a reboot asked from Home Assistant counts as planned
         self._reboot_deadline: float | None = None
+        # A suspend asked from Home Assistant has no deadline: the host sleeps until it is
+        # woken up. The flag lapses shortly after it reports again.
+        self._suspended = False
+        self._suspend_lapse: float | None = None
         # Last package upgrade: {"state": idle|running|ok|failed, started, finished, exit, log}
         self.upgrade: dict[str, Any] = {"state": "idle"}
         self._upgrade_task: asyncio.Task[None] | None = None
@@ -124,6 +128,18 @@ class HostAgentRuntime:
     def reboot_planned(self) -> bool:
         """A reboot was requested from Home Assistant: the host being offline is expected."""
         return self._reboot_deadline is not None and time.monotonic() < self._reboot_deadline
+
+    @property
+    def suspend_planned(self) -> bool:
+        """A suspend was requested from Home Assistant: the host sleeps until it is woken."""
+        if not self._suspended:
+            return False
+        return self._suspend_lapse is None or time.monotonic() < self._suspend_lapse
+
+    @property
+    def outage_planned(self) -> bool:
+        """The host being offline was asked for from Home Assistant (reboot or suspend)."""
+        return self.reboot_planned or self.suspend_planned
 
     def ssh(self) -> SshClient:
         return SshClient(
@@ -180,6 +196,9 @@ class HostAgentRuntime:
         if self.agent.online and was_online is False and self._reboot_deadline is not None:
             # Back after the reboot: the "back online" event is still planned, then the flag lapses
             self._reboot_deadline = min(self._reboot_deadline, time.monotonic() + REBOOT_RETURN_GRACE)
+        if self.agent.online and was_online is False and self.suspend_planned:
+            # Same after a wake up, however long the host slept
+            self._suspend_lapse = time.monotonic() + REBOOT_RETURN_GRACE
         self._notify()
         self._resolve_waiters()
 
@@ -343,6 +362,22 @@ class HostAgentRuntime:
         self._reboot_deadline = time.monotonic() + REBOOT_GRACE
         self._notify()
 
+    async def async_suspend(self) -> None:
+        """Suspend the host to RAM through the restricted helper (Wake-on-LAN brings it back)."""
+        if self.upgrade.get("state") == "running":
+            raise HomeAssistantError(f"{self.entry.title}: a package upgrade is running")
+        async with self._lock:
+            try:
+                async with self.ssh() as ssh:
+                    await remote.suspend(ssh)
+            except SshError as err:
+                raise self._handle_ssh_error(err) from err
+            except remote.RemoteError as err:
+                raise self._remote_failure(err) from err
+        self._suspended = True
+        self._suspend_lapse = None
+        self._notify()
+
     async def _ask_refresh(self) -> None:
         """Have the agent re-run its collectors now, so the pending package count follows."""
         try:
@@ -454,6 +489,9 @@ class HostAgentRuntime:
             await self.hass.async_add_executor_job(send_magic_packet, mac, broadcast)
         except (OSError, ValueError) as err:
             raise HomeAssistantError(f"{self.entry.title}: cannot send the magic packet: {err}") from err
+        # Woken on purpose: the host coming back stays an expected transition
+        if self.suspend_planned:
+            self._suspend_lapse = time.monotonic() + REBOOT_GRACE
 
     async def async_set_kernel_rule(self, category: str, rule: dict[str, Any] | None) -> None:
         """Add, change (rule) or remove (None) the rule of a kernel message category, then push it."""

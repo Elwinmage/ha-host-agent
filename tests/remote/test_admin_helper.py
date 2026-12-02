@@ -212,6 +212,49 @@ def test_reboot_returns_before_the_host_goes_down(env):
     assert "reboot" in log.read_text()
 
 
+@pytest.fixture
+def suspendable(env):
+    """A host that can suspend to RAM and is not running a backup."""
+    (env["root"] / "sys/power").mkdir(parents=True)
+    (env["root"] / "sys/power/state").write_text("freeze mem disk\n")
+    pgrep = env["tmp"] / "pgrep-idle"
+    pgrep.write_text("#!/bin/bash\nexit 1\n")
+    pgrep.chmod(0o755)
+    env["env"]["HOST_AGENT_PGREP"] = str(pgrep)
+    return env
+
+
+def test_suspend_returns_before_the_host_sleeps(suspendable):
+    import time
+
+    res = helper(suspendable, "suspend")
+    assert res.returncode == 0, res.stderr
+    assert "SUSPENDING" in res.stdout
+    log = suspendable["root"] / "fake-systemctl" / "log"
+    assert not log.exists() or "suspend" not in log.read_text()
+    for _ in range(80):
+        if log.exists() and "suspend" in log.read_text():
+            break
+        time.sleep(0.1)
+    assert "suspend" in log.read_text()
+
+
+def test_suspend_refused_during_a_backup(suspendable):
+    pgrep = suspendable["tmp"] / "pgrep-dirvish"
+    pgrep.write_text("#!/bin/bash\necho 4242\n")
+    pgrep.chmod(0o755)
+    suspendable["env"]["HOST_AGENT_PGREP"] = str(pgrep)
+    res = helper(suspendable, "suspend")
+    assert res.returncode == 75
+    assert "backup is running" in res.stderr
+
+
+def test_suspend_refused_when_the_host_cannot_sleep(env):
+    res = helper(env, "suspend")  # no /sys/power/state in the fake root
+    assert res.returncode == 69
+    assert "cannot suspend" in res.stderr
+
+
 FAKE_APT = """#!/bin/bash
 # Fake apt-get: records its arguments and environment; "upgrade" fails when FAKE_APT_FAIL is set
 echo "$*" >> "${HOST_AGENT_ROOT}/apt.log"

@@ -316,6 +316,9 @@
       "reboot_host": {
         "name": "Reboot host"
       },
+      "suspend_host": {
+        "name": "Suspend host"
+      },
       "wake_host": {
         "name": "Wake host"
       },

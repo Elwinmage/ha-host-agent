@@ -112,7 +112,7 @@ opção está ativada). Uma atualização:
 
 | Menu | Definições |
 |---|---|
-| General | idioma, atualizações automáticas do agente, *botão de reinício* (opcional), *Wake-on-LAN* quando está offline (opcional, endereço de difusão opcional; não proposto para Raspberry Pi), *botão de atualização de pacotes* (opcional, máquinas apt) |
+| General | idioma, atualizações automáticas do agente, *botão de reinício* (opcional), *Wake-on-LAN* quando está offline, com um *botão de suspensão* (opcional, endereço de difusão opcional; não proposto para Raspberry Pi), *botão de atualização de pacotes* (opcional, máquinas apt) |
 | Disks | intervalo de leitura SMART, limiares de temperatura, agendamento dos autotestes (curto / longo / janela horária / progresso), discos ignorados |
 | Filesystems | pontos de montagem que têm de estar montados, pontos de montagem a vigiar, limiares de espaço usado |
 | dirvish backups | bancos (predefinição: `master.conf`), vaults ignorados, idade máxima, comprimento da linha temporal, tratamento do código 24 do rsync |
@@ -144,6 +144,7 @@ show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # pred
 default_state: expanded     # expanded | collapsed ao carregar (a seta alterna, não é guardado)
 auto_expand_critical: false # expandir automaticamente quando surge um problema crítico
 show_restart: true          # botão de reinício (requer a opção de reinício da integração)
+show_suspend: true          # botão de suspensão (criado com o Wake-on-LAN)
 ```
 
 - vista recolhida: cabeçalho colorido (verde / laranja / vermelho) e apenas os alarmes;
@@ -162,6 +163,11 @@ show_restart: true          # botão de reinício (requer a opção de reinício
   As máquinas instaladas antes desta versão têm de ser reautenticadas uma vez para receberem o programa auxiliar atualizado;
 - botão Wake-on-LAN quando a máquina está offline: pacote mágico enviado apenas a partir deste Home Assistant
   (mesma LAN; não atravessa uma VPN);
+- botão de suspensão (confirmação) nas mesmas máquinas: executa `host-agent-admin suspend`
+  (`systemctl suspend`), recusado durante uma cópia dirvish ou uma atualização de pacotes. O
+  alerta de offline permanece silenciado durante todo o tempo em que a máquina dorme, e o botão
+  Wake-on-LAN acorda-a. As máquinas instaladas antes desta versão devem ser reautenticadas uma
+  vez para receber o auxiliar atualizado;
 - discos: ícone de autoteste que leva aos botões de teste curto / longo (o teste longo pede
   confirmação);
 - avisos do kernel (utilizadores administradores): ignorar uma categoria ou definir um limiar por máquina a partir do

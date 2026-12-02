@@ -112,7 +112,7 @@ jest włączona). Aktualizacja:
 
 | Menu | Ustawienia |
 |---|---|
-| General | język, automatyczne aktualizacje agenta, *przycisk restartu* (opcjonalny), *Wake-on-LAN*, gdy host jest offline (opcjonalne, opcjonalny adres rozgłoszeniowy; niedostępne dla Raspberry Pi), *przycisk aktualizacji pakietów* (opcjonalny, hosty apt) |
+| General | język, automatyczne aktualizacje agenta, *przycisk restartu* (opcjonalny), *Wake-on-LAN*, gdy host jest offline, z *przyciskiem uśpienia* (opcjonalne, opcjonalny adres rozgłoszeniowy; niedostępne dla Raspberry Pi), *przycisk aktualizacji pakietów* (opcjonalny, hosty apt) |
 | Disks | interwał odczytu SMART, progi temperatury, harmonogram autotestów (krótki / długi / okno czasowe / postęp), ignorowane dyski |
 | Filesystems | punkty montowania, które muszą być zamontowane, punkty montowania do obserwowania, progi zajętego miejsca |
 | dirvish backups | banki (domyślnie: `master.conf`), ignorowane vaulty, maksymalny wiek, długość osi czasu, obsługa kodu 24 rsync |
@@ -144,6 +144,7 @@ show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # domy
 default_state: expanded     # expanded | collapsed po załadowaniu (strzałka przełącza, bez zapamiętywania)
 auto_expand_critical: false # rozwiń automatycznie, gdy pojawi się problem krytyczny
 show_restart: true          # przycisk restartu (wymaga opcji restartu w integracji)
+show_suspend: true          # przycisk uśpienia (tworzony razem z Wake-on-LAN)
 ```
 
 - widok zwinięty: kolorowy nagłówek (zielony / pomarańczowy / czerwony) i tylko alarmy;
@@ -162,6 +163,11 @@ show_restart: true          # przycisk restartu (wymaga opcji restartu w integra
   Hosty zainstalowane przed tą wersją trzeba raz ponownie uwierzytelnić, aby dostały zaktualizowany program pomocniczy;
 - przycisk Wake-on-LAN, gdy host jest offline: magiczny pakiet wysyłany tylko z tego Home Assistant
   (ta sama sieć LAN; nie przejdzie przez VPN);
+- przycisk uśpienia (potwierdzenie) na tych samych hostach: uruchamia `host-agent-admin suspend`
+  (`systemctl suspend`), odrzucany podczas kopii dirvish lub aktualizacji pakietów. Alert o
+  trybie offline pozostaje wyciszony tak długo, jak host śpi, a przycisk Wake-on-LAN go budzi.
+  Hosty zainstalowane przed tą wersją muszą zostać raz ponownie uwierzytelnione, aby otrzymać
+  zaktualizowany program pomocniczy;
 - dyski: ikona autotestu prowadząca do przycisków testu krótkiego / długiego (długi test prosi
   o potwierdzenie);
 - ostrzeżenia jądra (administratorzy): zignoruj kategorię albo ustaw próg dla hosta bezpośrednio z

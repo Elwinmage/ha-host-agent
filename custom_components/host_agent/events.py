@@ -147,9 +147,9 @@ class ProblemEvents:
             "transition": kind,
             "host": self.entry.data.get(CONF_DEVICE_NAME) or self.entry.title,
             "node_id": self.node_id,
-            # A reboot asked from Home Assistant explains the host going offline and coming back:
-            # the blueprint does not alert on these
-            "planned": bool(runtime and runtime.reboot_planned),
+            # A reboot or a suspend asked from Home Assistant explains the host going offline
+            # and coming back: the blueprint does not alert on these
+            "planned": bool(runtime and runtime.outage_planned),
             # True for the host's own problem sensor (all its issues), False for a
             # disk, filesystem, vault... sensor
             "host_sensor": new.entity_id in self.host_sensors,

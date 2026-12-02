@@ -14,6 +14,8 @@
 #   rollback                    re-activate the previous version
 #   restart                     restart the agent service
 #   reboot                      reboot the host (returns first, the reboot follows a few seconds later)
+#   suspend                     suspend the host to RAM (same delay; refused while a dirvish
+#                               backup runs, Wake-on-LAN brings it back)
 #   apt-update                  apt-get update (synchronous)
 #   apt-upgrade                 start apt-get update + upgrade in the background (refused while a
 #                               dirvish backup runs); returns first
@@ -32,6 +34,7 @@ PYTHON="${HOST_AGENT_PYTHON:-/usr/bin/python3}"
 STABLE_WAIT="${HOST_AGENT_STABLE_WAIT:-8}"
 APT_GET="${HOST_AGENT_APT_GET:-apt-get}"
 PGREP="${HOST_AGENT_PGREP:-pgrep}"
+POWER_STATE="${HOST_AGENT_POWER_STATE:-${ROOT}/sys/power/state}"
 
 PREFIX="${ROOT}/opt/host-agent"
 CONF_DIR="${ROOT}/etc/host-agent"
@@ -296,6 +299,16 @@ cmd_reboot() {
     echo "REBOOTING"
 }
 
+# Suspend to RAM: the host is brought back by a Wake-on-LAN magic packet. Detached and
+# delayed like the reboot, so this command and its SSH session end before the host sleeps.
+cmd_suspend() {
+    grep -qE '(^| )(mem|freeze)( |$)' "${POWER_STATE}" 2>/dev/null \
+        || die "this host cannot suspend to RAM" 69
+    backup_running && die "a dirvish backup is running, suspend refused" 75
+    ( sleep 3; "${SYSTEMCTL}" suspend ) </dev/null >/dev/null 2>&1 9>&- &
+    echo "SUSPENDING"
+}
+
 # --------------------------------------------------------------------------- #
 # Package updates (apt only)
 # --------------------------------------------------------------------------- #
@@ -433,6 +446,7 @@ case "${command}" in
     rollback) cmd_rollback ;;
     restart) cmd_restart ;;
     reboot) cmd_reboot ;;
+    suspend) cmd_suspend ;;
     apt-update) cmd_apt_update ;;
     apt-upgrade) cmd_apt_upgrade ;;
     apt-upgrade-run) cmd_apt_upgrade_run ;;
@@ -440,5 +454,5 @@ case "${command}" in
     apt-upgrade-log) cmd_apt_upgrade_log ;;
     read-config) cmd_read_config ;;
     uninstall) cmd_uninstall "$@" ;;
-    *) die "usage: host-agent-admin status|install VERSION SHA256|configure|rollback|restart|reboot|apt-update|apt-upgrade|apt-upgrade-status|apt-upgrade-log|read-config|uninstall [--purge]" 64 ;;
+    *) die "usage: host-agent-admin status|install VERSION SHA256|configure|rollback|restart|reboot|suspend|apt-update|apt-upgrade|apt-upgrade-status|apt-upgrade-log|read-config|uninstall [--purge]" 64 ;;
 esac

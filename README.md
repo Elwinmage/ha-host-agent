@@ -109,7 +109,7 @@ option is enabled). An update:
 
 | Menu | Settings |
 |---|---|
-| General | language, automatic agent updates, *reboot button* (opt-in), *Wake-on-LAN* when offline (opt-in, optional broadcast address; not offered for Raspberry Pi), *package upgrade button* (opt-in, apt hosts) |
+| General | language, automatic agent updates, *reboot button* (opt-in), *Wake-on-LAN* when offline, with a *suspend button* (opt-in, optional broadcast address; not offered for Raspberry Pi), *package upgrade button* (opt-in, apt hosts) |
 | Disks | SMART reading interval, temperature thresholds, self-test schedule (short / long / time window / progress), ignored disks |
 | Filesystems | mountpoints that must be mounted, mountpoints to watch, used space thresholds |
 | dirvish backups | banks (default: `master.conf`), ignored vaults, maximum age, timeline length, rsync 24 handling |
@@ -141,6 +141,7 @@ show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # defa
 default_state: expanded     # expanded | collapsed at load (the chevron toggles, not persisted)
 auto_expand_critical: false # unfold automatically when a critical issue appears
 show_restart: true          # reboot button (needs the integration's reboot option)
+show_suspend: true          # suspend button (created with Wake-on-LAN)
 ```
 
 - collapsed view: coloured header (green / orange / red) and only the alarms;
@@ -159,6 +160,11 @@ show_restart: true          # reboot button (needs the integration's reboot opti
   Hosts installed before this version must be re-authenticated once to get the updated helper;
 - Wake-on-LAN button when the host is offline: magic packet sent from this Home Assistant
   only (same LAN; it cannot cross a VPN);
+- suspend button (confirmation) on the same hosts: runs `host-agent-admin suspend`
+  (`systemctl suspend`), refused while a dirvish backup or a package upgrade runs. The
+  offline alert stays muted for as long as the host sleeps, and the Wake-on-LAN button
+  brings it back. Hosts installed before this version must be re-authenticated once to
+  get the updated helper;
 - disks: self-test icon linking to the short / long test buttons (long test asks for
   confirmation);
 - kernel warnings (admin users): ignore a category or set a threshold per host from the

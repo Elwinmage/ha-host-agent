@@ -1,4 +1,4 @@
-"""Host actions (reboot, Wake-on-LAN, package updates) and kernel log rules set from the card."""
+"""Host actions (reboot, suspend, Wake-on-LAN, package updates) and kernel rules set from the card."""
 
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ from custom_components.host_agent.wol import magic_packet
 pytestmark = pytest.mark.parametrize("expected_lingering_timers", [True])
 
 REBOOT = "button.serveur_de_sauvegarde_reboot_host"
+SUSPEND = "button.serveur_de_sauvegarde_suspend_host"
 WAKE = "button.serveur_de_sauvegarde_wake_host"
 UPDATE_LISTS = "button.serveur_de_sauvegarde_update_package_lists"
 UPGRADE = "button.serveur_de_sauvegarde_upgrade_packages"
@@ -107,6 +108,60 @@ async def test_reboot_asks_the_helper_and_plans_the_outage(
     assert runtime._reboot_deadline is not None
     with patch("custom_components.host_agent.runtime.time.monotonic", return_value=1e9):
         assert not runtime.reboot_planned
+
+
+# --------------------------------------------------------------------------- #
+# Suspend (hosts that Wake-on-LAN can bring back)
+# --------------------------------------------------------------------------- #
+
+
+async def test_suspend_needs_wake_on_lan(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
+    await setup(hass, {"allow_reboot": True})
+    assert hass.states.get(SUSPEND) is None
+
+
+async def test_suspend_asks_the_helper_and_plans_a_long_outage(
+    hass: HomeAssistant, mqtt_mock, fake_remote
+) -> None:
+    entry = await setup(hass, {"wake_on_lan": True})
+    online(hass)
+    await hass.async_block_till_done()
+    state = hass.states.get(SUSPEND)
+    assert state.state != "unavailable"
+    assert state.attributes["node_id"] == "bkup" and state.attributes["action"] == "suspend"
+    runtime = entry.runtime_data
+    assert not runtime.outage_planned
+
+    await hass.services.async_call("button", "press", {"entity_id": SUSPEND}, blocking=True)
+    fake_remote.suspend.assert_awaited_once()
+    assert runtime.suspend_planned and runtime.outage_planned
+
+    # the host sleeps for as long as it takes: no deadline while it is offline
+    online(hass, False)
+    await hass.async_block_till_done()
+    assert hass.states.get(SUSPEND).state == "unavailable"
+    assert hass.states.get(WAKE).state != "unavailable"
+    with patch("custom_components.host_agent.runtime.time.monotonic", return_value=1e9):
+        assert runtime.suspend_planned
+
+    # back after the wake up: still planned for a short while, then the flag lapses
+    online(hass)
+    await hass.async_block_till_done()
+    assert runtime.suspend_planned
+    with patch("custom_components.host_agent.runtime.time.monotonic", return_value=1e9):
+        assert not runtime.suspend_planned and not runtime.outage_planned
+
+
+async def test_suspend_refused_while_packages_are_upgrading(
+    hass: HomeAssistant, mqtt_mock, fake_remote
+) -> None:
+    entry = await setup(hass, {"wake_on_lan": True})
+    online(hass)
+    await hass.async_block_till_done()
+    entry.runtime_data.upgrade = {"state": "running"}
+    with pytest.raises(HomeAssistantError, match="upgrade is running"):
+        await hass.services.async_call("button", "press", {"entity_id": SUSPEND}, blocking=True)
+    fake_remote.suspend.assert_not_awaited()
 
 
 async def test_event_carries_the_planned_flag(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:

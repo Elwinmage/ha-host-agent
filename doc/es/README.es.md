@@ -112,7 +112,7 @@ la opción está activada). Una actualización:
 
 | Menú | Ajustes |
 |---|---|
-| General | idioma, actualizaciones automáticas del agente, *botón de reinicio* (opcional), *Wake-on-LAN* cuando está fuera de línea (opcional, dirección de difusión opcional; no se ofrece para Raspberry Pi), *botón de actualización de paquetes* (opcional, equipos apt) |
+| General | idioma, actualizaciones automáticas del agente, *botón de reinicio* (opcional), *Wake-on-LAN* cuando está fuera de línea, con un *botón de suspensión* (opcional, dirección de difusión opcional; no se ofrece para Raspberry Pi), *botón de actualización de paquetes* (opcional, equipos apt) |
 | Disks | intervalo de lectura SMART, umbrales de temperatura, programación de los autotests (corto / largo / franja horaria / progreso), discos ignorados |
 | Filesystems | puntos de montaje que deben estar montados, puntos de montaje que vigilar, umbrales de espacio usado |
 | dirvish backups | bancos (por defecto: `master.conf`), vaults ignorados, antigüedad máxima, longitud de la línea de tiempo, tratamiento del código 24 de rsync |
@@ -144,6 +144,7 @@ show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # por 
 default_state: expanded     # expanded | collapsed al cargar (el chevrón alterna, no se guarda)
 auto_expand_critical: false # desplegar automáticamente cuando aparece un problema crítico
 show_restart: true          # botón de reinicio (requiere la opción de reinicio de la integración)
+show_suspend: true          # botón de suspensión (creado con Wake-on-LAN)
 ```
 
 - vista plegada: cabecera de color (verde / naranja / rojo) y solo las alarmas;
@@ -162,6 +163,11 @@ show_restart: true          # botón de reinicio (requiere la opción de reinici
   Los equipos instalados antes de esta versión deben reautenticarse una vez para recibir el ayudante actualizado;
 - botón Wake-on-LAN cuando el equipo está fuera de línea: paquete mágico enviado solo desde este Home Assistant
   (misma LAN; no puede atravesar una VPN);
+- botón de suspensión (confirmación) en los mismos equipos: ejecuta `host-agent-admin suspend`
+  (`systemctl suspend`), rechazado mientras se ejecuta una copia dirvish o una actualización de
+  paquetes. La alerta de fuera de línea permanece silenciada todo el tiempo que el equipo duerme,
+  y el botón Wake-on-LAN lo despierta. Los equipos instalados antes de esta versión deben volver
+  a autenticarse una vez para recibir el ayudante actualizado;
 - discos: icono de autotest que lleva a los botones de test corto / largo (el test largo pide
   confirmación);
 - advertencias del kernel (usuarios administradores): ignorar una categoría o fijar un umbral por equipo desde el

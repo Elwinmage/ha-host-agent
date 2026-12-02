@@ -112,7 +112,7 @@ Option aktiviert ist). Eine Aktualisierung:
 
 | Menü | Einstellungen |
 |---|---|
-| General | Sprache, automatische Aktualisierungen des Agenten, *Neustart-Schaltfläche* (optional), *Wake-on-LAN* bei Offline-Host (optional, optionale Broadcast-Adresse; nicht für Raspberry Pi angeboten), *Schaltfläche für Paket-Upgrades* (optional, apt-Hosts) |
+| General | Sprache, automatische Aktualisierungen des Agenten, *Neustart-Schaltfläche* (optional), *Wake-on-LAN* bei Offline-Host, mit einer *Schaltfläche für den Ruhezustand* (optional, optionale Broadcast-Adresse; nicht für Raspberry Pi angeboten), *Schaltfläche für Paket-Upgrades* (optional, apt-Hosts) |
 | Disks | SMART-Leseintervall, Temperaturschwellen, Zeitplan der Selbsttests (kurz / lang / Zeitfenster / Fortschritt), ignorierte Festplatten |
 | Filesystems | Einhängepunkte, die eingehängt sein müssen, zu überwachende Einhängepunkte, Schwellen für belegten Platz |
 | dirvish backups | Banks (Standard: `master.conf`), ignorierte Vaults, Höchstalter, Länge der Zeitleiste, Behandlung von rsync-Code 24 |
@@ -144,6 +144,7 @@ show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # Stan
 default_state: expanded     # expanded | collapsed beim Laden (der Pfeil schaltet um, wird nicht gespeichert)
 auto_expand_critical: false # automatisch aufklappen, wenn ein kritisches Problem auftritt
 show_restart: true          # Neustart-Schaltfläche (braucht die Neustart-Option der Integration)
+show_suspend: true          # Schaltfläche für den Ruhezustand (wird mit Wake-on-LAN erstellt)
 ```
 
 - eingeklappte Ansicht: farbige Kopfzeile (grün / orange / rot) und nur die Alarme;
@@ -162,6 +163,11 @@ show_restart: true          # Neustart-Schaltfläche (braucht die Neustart-Optio
   Hosts, die vor dieser Version installiert wurden, müssen einmal neu authentifiziert werden, um das aktualisierte Hilfsprogramm zu erhalten;
 - Wake-on-LAN-Schaltfläche, wenn der Host offline ist: Magic Packet, das nur von diesem Home Assistant gesendet wird
   (gleiches LAN; es kann kein VPN durchqueren);
+- Schaltfläche für den Ruhezustand (Bestätigung) auf denselben Hosts: führt `host-agent-admin suspend`
+  aus (`systemctl suspend`), abgelehnt während einer dirvish-Sicherung oder eines Paket-Upgrades.
+  Die Offline-Warnung bleibt stummgeschaltet, solange der Host schläft, und die Wake-on-LAN-
+  Schaltfläche weckt ihn. Hosts, die vor dieser Version installiert wurden, müssen einmal neu
+  authentifiziert werden, um das aktualisierte Hilfsprogramm zu erhalten;
 - Festplatten: Selbsttest-Symbol, das zu den Schaltflächen für den kurzen / langen Test führt (der lange Test fragt
   nach einer Bestätigung);
 - Kernel-Warnungen (Administratoren): eine Kategorie ignorieren oder je Host eine Schwelle setzen, direkt am

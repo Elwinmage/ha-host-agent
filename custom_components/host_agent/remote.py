@@ -202,6 +202,12 @@ async def reboot(ssh: SshClient) -> None:
         raise RemoteError("unexpected helper output")
 
 
+async def suspend(ssh: SshClient) -> None:
+    output = await helper(ssh, "suspend", timeout=30)
+    if "SUSPENDING" not in output:
+        raise RemoteError("unexpected helper output")
+
+
 async def apt_update(ssh: SshClient) -> None:
     output = await helper(ssh, "apt-update", timeout=600)
     if "APT_UPDATED" not in output:

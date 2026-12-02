@@ -316,6 +316,9 @@
       "reboot_host": {
         "name": "Redémarrer l'hôte"
       },
+      "suspend_host": {
+        "name": "Mettre l'hôte en veille"
+      },
       "wake_host": {
         "name": "Réveiller l'hôte"
       },

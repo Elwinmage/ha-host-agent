@@ -109,7 +109,7 @@ l'option est activée). Une mise à jour :
 
 | Menu | Réglages |
 |---|---|
-| Général | langue, mises à jour automatiques de l'agent, *bouton de redémarrage* (à activer), *Wake-on-LAN* quand l'hôte est hors ligne (à activer, adresse de diffusion optionnelle ; pas proposé pour un Raspberry Pi), *bouton de mise à niveau des paquets* (à activer, hôtes apt) |
+| Général | langue, mises à jour automatiques de l'agent, *bouton de redémarrage* (à activer), *Wake-on-LAN* quand l'hôte est hors ligne, avec un *bouton de mise en veille* (à activer, adresse de diffusion optionnelle ; pas proposé pour un Raspberry Pi), *bouton de mise à niveau des paquets* (à activer, hôtes apt) |
 | Disques | intervalle de lecture SMART, seuils de température, planification des auto-tests (court / long / plage horaire / avancement), disques ignorés |
 | Systèmes de fichiers | points de montage qui doivent être montés, points de montage à surveiller, seuils d'espace utilisé |
 | Sauvegardes dirvish | banques (par défaut : `master.conf`), coffres ignorés, âge maximal, longueur de la frise, traitement du code 24 de rsync |
@@ -141,6 +141,7 @@ show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # par 
 default_state: expanded     # expanded | collapsed au chargement (le chevron bascule, non mémorisé)
 auto_expand_critical: false # déplier automatiquement quand un problème critique apparaît
 show_restart: true          # bouton de redémarrage (demande l'option de redémarrage de l'intégration)
+show_suspend: true          # bouton de mise en veille (créé avec le Wake-on-LAN)
 ```
 
 - vue repliée : en-tête coloré (vert / orange / rouge) et seulement les alarmes ;
@@ -159,6 +160,11 @@ show_restart: true          # bouton de redémarrage (demande l'option de redém
   Les hôtes installés avant cette version doivent être réauthentifiés une fois pour recevoir l'outil d'aide à jour ;
 - bouton Wake-on-LAN quand l'hôte est hors ligne : paquet magique envoyé depuis ce Home Assistant
   seulement (même réseau local ; il ne traverse pas un VPN) ;
+- bouton de mise en veille (confirmation) sur les mêmes hôtes : lance `host-agent-admin suspend`
+  (`systemctl suspend`), refusé pendant une sauvegarde dirvish ou une mise à niveau de paquets.
+  L'alerte hors ligne reste en sourdine aussi longtemps que l'hôte dort, et le bouton Wake-on-LAN
+  le réveille. Les hôtes installés avant cette version doivent être réauthentifiés une fois pour
+  recevoir l'outil d'aide à jour ;
 - disques : icône d'auto-test menant aux boutons de test court / long (le test long demande
   une confirmation) ;
 - avertissements du noyau (administrateurs) : ignorer une catégorie ou fixer un seuil par hôte depuis le

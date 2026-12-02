@@ -23,6 +23,7 @@ export class HostAgentCardEditor extends LitElement {
       { name: "default_state", selector: { select: { mode: "dropdown", options: states } } },
       { name: "auto_expand_critical", selector: { boolean: {} } },
       { name: "show_restart", selector: { boolean: {} } },
+      { name: "show_suspend", selector: { boolean: {} } },
       { name: "days", selector: { number: { min: 3, max: 60, mode: "box" } } },
       { name: "show", selector: { select: { multiple: true, mode: "list", options } } },
       { name: "node_id", selector: { text: {} } },
@@ -45,7 +46,13 @@ export class HostAgentCardEditor extends LitElement {
     if (!this.hass || !this.config) return html``;
     return html`<ha-form
       .hass=${this.hass}
-      .data=${{ default_state: "expanded", auto_expand_critical: false, show_restart: true, ...this.config }}
+      .data=${{
+        default_state: "expanded",
+        auto_expand_critical: false,
+        show_restart: true,
+        show_suspend: true,
+        ...this.config,
+      }}
       .schema=${this.schema()}
       .computeLabel=${this.computeLabel}
       @value-changed=${this.changed}
