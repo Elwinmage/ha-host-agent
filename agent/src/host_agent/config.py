@@ -279,11 +279,13 @@ class StorageConfig:
 
 @dataclass
 class UpdatesConfig:
-    """Pending package updates (apt, dnf)."""
+    """Pending updates: packages (apt, dnf) or system image (ostree hosts)."""
 
     enabled: bool = True
     interval: int = 21600
     security_is_warning: bool = True
+    # Image hosts only: compare the booted image with the registry (needs skopeo)
+    image_remote_check: bool = True
 
 
 # Kernel message categories that are critical: never hidden by a rule

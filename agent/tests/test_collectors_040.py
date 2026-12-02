@@ -26,7 +26,14 @@ from host_agent.collectors.kernel import KernelCollector, UsbFilter, classify, l
 from host_agent.collectors.services import ServicesCollector, parse_failed
 from host_agent.collectors.storage import StorageCollector, parse_mdstat
 from host_agent.collectors.system import SystemCollector
-from host_agent.collectors.updates import UpdatesCollector, dnf_env, parse_apt_simulation, parse_dnf
+from host_agent.collectors.updates import (
+    UpdatesCollector,
+    booted_image,
+    parse_apt_simulation,
+    parse_dnf,
+    remote_image,
+    tool_env,
+)
 from host_agent.config import (
     DirvishConfig,
     FilesystemConfig,
@@ -307,7 +314,111 @@ def test_dnf_collect(t_en, monkeypatch):
 
 def test_dnf_env_falls_back_outside_systemd(monkeypatch):
     monkeypatch.delenv("STATE_DIRECTORY", raising=False)
-    assert f"HOME={tempfile.gettempdir()}" in dnf_env()
+    assert f"HOME={tempfile.gettempdir()}" in tool_env()
+
+
+# Bazzite / Fedora Atomic: rpm-ostree status --json, trimmed to what is read
+RPM_OSTREE = """{"deployments": [
+  {"booted": true,
+   "container-image-reference": "ostree-image-signed:docker://ghcr.io/ublue-os/bazzite:stable",
+   "version": "45.20261125",
+   "base-commit-meta": {"ostree.manifest-digest": "sha256:b0c3d9928a02"},
+   "packages": ["kmplayer", "qt5-qtwebsockets"]},
+  {"booted": false, "version": "45.20261117.1"}
+]}"""
+
+# skopeo reports the manifest digest of the running platform: the booted one
+SKOPEO_SAME = """{"Name": "ghcr.io/ublue-os/bazzite", "Digest": "sha256:b0c3d9928a02",
+  "Labels": {"org.opencontainers.image.version": "45.20261125"}}"""
+
+SKOPEO_NEW = """{"Name": "ghcr.io/ublue-os/bazzite", "Digest": "sha256:1111deadbeef",
+  "Labels": {"org.opencontainers.image.version": "45.20261202"}}"""
+
+
+def image_host(monkeypatch, tmp_path, tools=("rpm-ostree", "skopeo")):
+    marker = tmp_path / "ostree-booted"
+    marker.touch()
+    monkeypatch.setattr("host_agent.collectors.updates.OSTREE_MARKER", marker)
+    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}" if name in tools else None)
+
+
+def test_image_update_available(t_en, monkeypatch, tmp_path):
+    image_host(monkeypatch, tmp_path)
+    run = FakeRun(
+        {"rpm-ostree": CommandResult(0, RPM_OSTREE, ""), "skopeo": CommandResult(0, SKOPEO_NEW, "")}
+    )
+    r = readings(UpdatesCollector(UpdatesConfig(), t_en, runner=run).collect())
+    assert r["updates_pending"].state == 1 and r["updates_security"].state == 0
+    assert r["updates"].attrs["packages"] == ["45.20261202"]
+    attrs = r["updates"].attrs
+    assert attrs["manager"] == "rpm-ostree"
+    assert attrs["image"] == "ghcr.io/ublue-os/bazzite:stable"
+    assert attrs["current_version"] == "45.20261125" and attrs["available_version"] == "45.20261202"
+    assert attrs["layered_packages"] == ["kmplayer", "qt5-qtwebsockets"]
+    # skopeo writes under $HOME as well
+    assert any(arg.startswith("HOME=") for arg in run.calls[1])
+
+
+def test_image_up_to_date(t_en, monkeypatch, tmp_path):
+    image_host(monkeypatch, tmp_path)
+    run = FakeRun(
+        {"rpm-ostree": CommandResult(0, RPM_OSTREE, ""), "skopeo": CommandResult(0, SKOPEO_SAME, "")}
+    )
+    r = readings(UpdatesCollector(UpdatesConfig(), t_en, runner=run).collect())
+    assert r["updates_pending"].state == 0 and r["updates"].attrs["remote_check"] == "ok"
+
+
+def test_image_without_digests_compares_version_labels(t_en, monkeypatch, tmp_path):
+    image_host(monkeypatch, tmp_path)
+    no_digest = RPM_OSTREE.replace('"ostree.manifest-digest": "sha256:b0c3d9928a02"', "")
+    run = FakeRun(
+        {
+            "rpm-ostree": CommandResult(0, no_digest, ""),
+            "skopeo": CommandResult(0, '{"Labels": {"org.opencontainers.image.version": "45.20261202"}}', ""),
+        }
+    )
+    r = readings(UpdatesCollector(UpdatesConfig(), t_en, runner=run).collect())
+    assert r["updates_pending"].state == 1 and r["updates"].attrs["packages"] == ["45.20261202"]
+
+
+def test_image_remote_check_skipped(t_en, monkeypatch, tmp_path):
+    image_host(monkeypatch, tmp_path, tools=("rpm-ostree",))
+    run = FakeRun({"rpm-ostree": CommandResult(0, RPM_OSTREE, "")})
+    r = readings(UpdatesCollector(UpdatesConfig(), t_en, runner=run).collect())
+    assert r["updates_pending"].state == 0
+    assert r["updates"].attrs["remote_check"] == "skopeo is not installed"
+
+    r = readings(UpdatesCollector(UpdatesConfig(image_remote_check=False), t_en, runner=run).collect())
+    assert r["updates"].attrs["remote_check"] == "disabled"
+
+    plain = '{"deployments": [{"booted": true, "origin": "fedora:fedora/41/x86_64/silverblue"}]}'
+    run = FakeRun({"rpm-ostree": CommandResult(0, plain, "")})
+    r = readings(UpdatesCollector(UpdatesConfig(), t_en, runner=run).collect())
+    assert r["updates"].attrs["remote_check"] == "the deployment is not a container image"
+
+
+def test_image_failures(t_en, monkeypatch, tmp_path):
+    image_host(monkeypatch, tmp_path)
+    run = FakeRun(
+        {"rpm-ostree": CommandResult(0, RPM_OSTREE, ""), "skopeo": CommandResult(1, "", "no route")}
+    )
+    r = readings(UpdatesCollector(UpdatesConfig(), t_en, runner=run).collect())
+    assert r["updates_pending"].state == 0
+    assert r["updates"].attrs["remote_check"].startswith("skopeo inspect: no route")
+
+    run = FakeRun({"rpm-ostree": CommandResult(1, "", "daemon not running")})
+    with pytest.raises(RuntimeError, match="rpm-ostree status"):
+        UpdatesCollector(UpdatesConfig(), t_en, runner=run).collect()
+
+
+def test_booted_image_without_deployments():
+    assert booted_image('{"deployments": []}') == {
+        "image": "",
+        "version": "",
+        "digest": "",
+        "layered_packages": [],
+    }
+    assert remote_image("{}") == {"version": "", "digest": ""}
 
 
 # --------------------------------------------------------------------------- #
