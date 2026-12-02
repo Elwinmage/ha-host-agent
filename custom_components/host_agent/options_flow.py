@@ -85,6 +85,8 @@ SECTIONS: dict[str, list[Field]] = {
         ("selftest_short_hours", "selftest.short_interval_hours", 24, _number(0, 720, unit="h"), _int),
         ("selftest_long_days", "selftest.long_interval_days", 7, _number(0, 90, unit="d"), _int),
         ("selftest_window", "selftest.window", "02:00-06:00", TEXT, str),
+        ("selftest_progress_interval", "selftest.progress_interval", 300, _number(0, 3600, unit="s"), _int),
+        ("selftest_progress_poll", "selftest.progress_poll", False, selector.BooleanSelector(), bool),
         ("selftest_max_age_hours", "selftest_max_age_hours", 168, _number(0, 8760, unit="h"), _int),
         ("exclude", "exclude", [], LIST, _clean_list),
     ],

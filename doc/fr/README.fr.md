@@ -110,7 +110,7 @@ l'option est activée). Une mise à jour :
 | Menu | Réglages |
 |---|---|
 | Général | langue, mises à jour automatiques de l'agent, *bouton de redémarrage* (à activer), *Wake-on-LAN* quand l'hôte est hors ligne (à activer, adresse de diffusion optionnelle ; pas proposé pour un Raspberry Pi), *bouton de mise à niveau des paquets* (à activer, hôtes apt) |
-| Disques | intervalle de lecture SMART, seuils de température, planification des auto-tests (court / long / plage horaire), disques ignorés |
+| Disques | intervalle de lecture SMART, seuils de température, planification des auto-tests (court / long / plage horaire / avancement), disques ignorés |
 | Systèmes de fichiers | points de montage qui doivent être montés, points de montage à surveiller, seuils d'espace utilisé |
 | Sauvegardes dirvish | banques (par défaut : `master.conf`), coffres ignorés, âge maximal, longueur de la frise, traitement du code 24 de rsync |
 | Tâches | ajouter / modifier / supprimer des tâches : fichier le plus récent correspondant à un motif (+ regex de succès optionnelle), ou rapport poussé avec `host-agent report` |
@@ -169,7 +169,8 @@ show_restart: true          # bouton de redémarrage (demande l'option de redém
 - problèmes en cours avec leur message ;
 - pastilles système (température CPU, charge, mémoire, durée de fonctionnement, redémarrage en attente, alimentation, horloge,
   mises à jour, services, journal du noyau) ;
-- disques (modèle, taille, heures de fonctionnement, dernier auto-test, température) ;
+- disques (modèle, taille, heures de fonctionnement, dernier auto-test, température,
+  et une barre d'avancement pendant un auto-test) ;
 - systèmes de fichiers avec barre d'occupation et seuils (lecture seule signalée) ;
 - grappes RAID et pools ZFS (état, capacité, dernier scrub) ;
 - cartes graphiques (température, puissance, ventilateur, barres de charge et de mémoire vidéo) ;

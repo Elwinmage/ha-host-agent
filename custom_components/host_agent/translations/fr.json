@@ -125,11 +125,14 @@
           "selftest_short_hours": "Auto-test court toutes les (0 = jamais)",
           "selftest_long_days": "Auto-test long tous les (0 = jamais)",
           "selftest_window": "Plage horaire des auto-tests",
+          "selftest_progress_interval": "Rafraîchir l'avancement de l'auto-test toutes les (0 = intervalle de lecture)",
+          "selftest_progress_poll": "Lire l'avancement de l'auto-test sur le disque",
           "selftest_max_age_hours": "Alerter sans auto-test réussi depuis (0 = jamais)",
           "exclude": "Disques ignorés (périphérique ou numéro de série)"
         },
         "data_description": {
           "selftest_window": "Heure locale, HH:MM-HH:MM (peut passer minuit), vide = à toute heure.",
+          "selftest_progress_poll": "Pourcentage exact au lieu d'une estimation sur le temps écoulé, mais le disque est lu pendant qu'il travaille : certains ponts USB interrompent le test.",
           "interval_minutes": "Gardez-le long sur un pont USB : des lectures fréquentes peuvent interrompre les auto-tests."
         }
       },

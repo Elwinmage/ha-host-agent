@@ -7,7 +7,7 @@ from datetime import datetime
 from conftest import load_fixture
 
 from host_agent.collectors.base import CommandResult
-from host_agent.collectors.smart import SmartCollector, parse_smart
+from host_agent.collectors.smart import SmartCollector, parse_progress, parse_smart, progress_args
 from host_agent.config import SelfTestSchedule, SmartConfig
 
 
@@ -180,6 +180,64 @@ def test_open_failure(smart_cfg, t_en):
 
 
 # --------------------------------------------------------------------------- #
+# Running self-test: progress
+# --------------------------------------------------------------------------- #
+
+
+def test_ata_selftest_in_progress(smart_cfg, t_en):
+    data = copy.deepcopy(load_fixture("ata_crucial_sat.json"))
+    data["ata_smart_data"]["self_test"]["status"] = {
+        "value": 0xF7,
+        "string": "in progress, 70% remaining",
+        "remaining_percent": 70,
+    }
+    report = parse_smart(data, "/dev/sda", smart_cfg, t_en)
+    assert report.selftest.in_progress is True
+    assert report.selftest.progress == 30
+    assert report.attributes()["selftest_progress"] == 30
+
+
+def test_ata_progress_without_remaining_percent(smart_cfg, t_en):
+    """Older smartctl: the 10 % steps are in the lower nibble of the status byte."""
+    data = copy.deepcopy(load_fixture("ata_crucial_sat.json"))
+    data["ata_smart_data"]["self_test"]["status"] = {"value": 0xF1, "string": "in progress"}
+    report = parse_smart(data, "/dev/sda", smart_cfg, t_en)
+    assert report.selftest.progress == 90
+
+
+def test_nvme_selftest_in_progress(smart_cfg, t_en):
+    data = copy.deepcopy(load_fixture("nvme_patriot.json"))
+    data["nvme_self_test_log"] = {
+        "current_self_test_operation": {"value": 2, "string": "Extended self-test in progress"},
+        "current_self_test_completion_percent": 20,
+        "table": [],
+    }
+    report = parse_smart(data, "/dev/nvme1", smart_cfg, t_en)
+    assert report.selftest.in_progress is True
+    assert report.selftest.kind == "long"
+    assert report.selftest.progress == 20
+
+
+def test_parse_progress_only_query():
+    """`smartctl -c` output: status and polling times, no self-test log."""
+    data = {
+        "ata_smart_data": {
+            "capabilities": {"self_tests_supported": True},
+            "self_test": {
+                "status": {"value": 0xF4, "remaining_percent": 40},
+                "polling_minutes": {"short": 2, "extended": 90},
+            },
+        }
+    }
+    info = parse_progress(data, "ATA")
+    assert info is not None
+    assert (info.in_progress, info.progress, info.long_minutes) == (True, 60, 90)
+    assert parse_progress({"smartctl": {"exit_status": 2}}, "ATA") is None
+    assert progress_args("NVMe") == ["--json=c", "-l", "selftest"]
+    assert progress_args("ATA") == ["--json=c", "-c"]
+
+
+# --------------------------------------------------------------------------- #
 # Collector with a fake smartctl
 # --------------------------------------------------------------------------- #
 
@@ -193,13 +251,20 @@ def NIGHT():
 
 
 class FakeSmartctl:
-    def __init__(self, outputs, start_rc=0):
+    def __init__(self, outputs, start_rc=0, status=None):
         self.outputs = outputs
         self.start_rc = start_rc
+        self.status = status  # answer to the progress-only query ("-c" / "-l selftest")
         self.calls = []
 
     def starts(self):
         return [c for c in self.calls if "-t" in c]
+
+    def probes(self):
+        return [c for c in self.calls if "-c" in c or "-l" in c]
+
+    def full_reads(self):
+        return [c for c in self.calls if "-a" in c]
 
     def __call__(self, args, timeout):
         self.calls.append(list(args))
@@ -207,6 +272,8 @@ class FakeSmartctl:
             return CommandResult(0, json.dumps(load_fixture("scan_open_bkup.json")), "")
         if "-t" in args:
             return CommandResult(self.start_rc, "Testing has begun.", "")
+        if "-c" in args or "-l" in args:
+            return CommandResult(0, json.dumps(self.status or {}), "")
         data = self.outputs[args[-1]]
         return CommandResult(data["smartctl"]["exit_status"], json.dumps(data), "")
 
@@ -221,6 +288,7 @@ def test_collector_uses_scan_type(smart_cfg, t_en):
         "disk_ata0000000001",
         "disk_ata0000000001_temperature",
         "disk_ata0000000001_selftest_age",
+        "disk_ata0000000001_selftest_progress",
         "disk_ata0000000001_selftest_short",
         "disk_ata0000000001_selftest_long",
     }
@@ -289,6 +357,83 @@ def test_scheduled_short_test(t_en):
     clock[0] += 3600
     collector.collect()
     assert len(fake.starts()) == 1
+
+
+def test_progress_estimated_while_held(t_en):
+    """Default: no access to the drive, the progress follows the elapsed time."""
+    cfg = SmartConfig(selftest=SelfTestSchedule(short_interval_hours=1))
+    fake = FakeSmartctl({"/dev/sda": load_fixture("ata_crucial_sat.json")})
+    clock = [1000.0]
+    collector = SmartCollector(cfg, t_en, runner=fake, clock=lambda: clock[0], local_now=NIGHT)
+    result = collector.collect()
+    assert collector.interval == 300  # come back sooner while the test runs
+    progress = next(r for r in result.readings if r.key.endswith("_selftest_progress"))
+    assert progress.state == 0
+    done = len(fake.calls)
+
+    clock[0] += 60  # half of the 2 min short test announced by the drive
+    result = collector.collect()
+    attrs = next(r for r in result.readings if r.key == "disk_ata0000000001").attrs
+    assert attrs["selftest_progress"] == 50
+    assert attrs["selftest_kind"] == "short"
+    assert attrs["selftest_remaining_minutes"] == 1
+    assert attrs["selftest_eta"] == "2026-11-09T03:01"
+    assert [c for c in fake.calls[done:] if c[-1] == "/dev/sda"] == []
+    # back to the normal interval once the drive reports the test as over
+    clock[0] += 3600
+    collector.collect()
+    assert collector.interval == cfg.interval
+
+
+def test_progress_read_on_the_drive(t_en):
+    """progress_poll: exact percentage, and the end of the test is seen at once."""
+    cfg = SmartConfig(selftest=SelfTestSchedule(short_interval_hours=1, progress_poll=True))
+    running = {
+        "ata_smart_data": {
+            "capabilities": {"self_tests_supported": True},
+            "self_test": {
+                "status": {"value": 0xF3, "remaining_percent": 30},
+                "polling_minutes": {"short": 2, "extended": 10},
+            },
+        }
+    }
+    fake = FakeSmartctl({"/dev/sda": load_fixture("ata_crucial_sat.json")}, status=running)
+    clock = [1000.0]
+    collector = SmartCollector(cfg, t_en, runner=fake, clock=lambda: clock[0], local_now=NIGHT)
+    collector.collect()
+
+    clock[0] += 30
+    result = collector.collect()
+    assert fake.probes() == [["/usr/sbin/smartctl", "--json=c", "-c", "-d", "sat", "/dev/sda"]]
+    attrs = next(r for r in result.readings if r.key == "disk_ata0000000001").attrs
+    assert attrs["selftest_progress"] == 70  # from the drive, not from the elapsed time
+
+    fake.status = {"ata_smart_data": {"self_test": {"status": {"value": 0}}}}
+    clock[0] += 30
+    result = collector.collect()
+    assert len(fake.full_reads()) == 2  # test over: full report right away
+    attrs = next(r for r in result.readings if r.key == "disk_ata0000000001").attrs
+    assert attrs["selftest_in_progress"] is False
+    assert attrs["selftest_progress"] is None
+
+
+def test_progress_of_a_test_started_elsewhere(t_en):
+    """smartd or another tool started it: rebuilt from the percentage of the drive."""
+    data = copy.deepcopy(load_fixture("ata_crucial_sat.json"))
+    data["ata_smart_data"]["self_test"]["status"] = {"value": 0xF8, "remaining_percent": 80}
+    fake = FakeSmartctl({"/dev/sda": data})
+    clock = [1000.0]
+    cfg = SmartConfig(selftest=SelfTestSchedule(enabled=False))
+    collector = SmartCollector(cfg, t_en, runner=fake, clock=lambda: clock[0], local_now=NIGHT)
+    result = collector.collect()
+    attrs = next(r for r in result.readings if r.key == "disk_ata0000000001").attrs
+    assert attrs["selftest_progress"] == 20
+    # 10 min extended test announced by the drive: 8 min left
+    assert attrs["selftest_remaining_minutes"] == 8
+    clock[0] += 120
+    result = collector.collect()
+    attrs = next(r for r in result.readings if r.key == "disk_ata0000000001").attrs
+    assert attrs["selftest_progress"] == 40
 
 
 def test_scheduled_long_test_has_priority(t_en):

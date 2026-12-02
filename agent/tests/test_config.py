@@ -50,6 +50,7 @@ def test_defaults():
         ({"collectors": {"smart": {"devices": [42]}}}, "devices"),
         ({"collectors": {"smart": {"selftest": {"window": "25:00-03:00"}}}}, "window"),
         ({"collectors": {"smart": {"selftest": {"window": "3h-5h"}}}}, "window"),
+        ({"collectors": {"smart": {"selftest": {"progress_interval": -1}}}}, "progress_interval"),
     ],
 )
 def test_invalid(data, message):

@@ -62,6 +62,12 @@ collectors:
       short_interval_hours: 24   # 0 = never
       long_interval_days: 7      # 0 = never; a long test also counts as a short one
       window: "02:00-06:00"      # local time, may cross midnight; "" = any time
+      # Progress (%) published while a test runs: republished this often, which
+      # does not touch the drive (0 = only at the reading interval above)
+      progress_interval: 300
+      # Read the exact percentage on the drive instead of estimating it from the
+      # elapsed time. Leave it off behind a USB bridge: the test may be aborted.
+      progress_poll: false
 
   filesystem:
     enabled: true

@@ -113,7 +113,7 @@ jest włączona). Aktualizacja:
 | Menu | Ustawienia |
 |---|---|
 | General | język, automatyczne aktualizacje agenta, *przycisk restartu* (opcjonalny), *Wake-on-LAN*, gdy host jest offline (opcjonalne, opcjonalny adres rozgłoszeniowy; niedostępne dla Raspberry Pi), *przycisk aktualizacji pakietów* (opcjonalny, hosty apt) |
-| Disks | interwał odczytu SMART, progi temperatury, harmonogram autotestów (krótki / długi / okno czasowe), ignorowane dyski |
+| Disks | interwał odczytu SMART, progi temperatury, harmonogram autotestów (krótki / długi / okno czasowe / postęp), ignorowane dyski |
 | Filesystems | punkty montowania, które muszą być zamontowane, punkty montowania do obserwowania, progi zajętego miejsca |
 | dirvish backups | banki (domyślnie: `master.conf`), ignorowane vaulty, maksymalny wiek, długość osi czasu, obsługa kodu 24 rsync |
 | Jobs | dodawanie / edycja / usuwanie zadań: najnowszy plik pasujący do wzorca (+ opcjonalne wyrażenie regularne sukcesu) albo raport przesłany przez `host-agent report` |
@@ -172,7 +172,8 @@ show_restart: true          # przycisk restartu (wymaga opcji restartu w integra
 - bieżące problemy z ich komunikatem;
 - wskaźniki systemu (temperatura CPU, obciążenie, pamięć, czas działania, oczekujący restart, zasilanie, zegar,
   aktualizacje, usługi, log jądra);
-- dyski (model, rozmiar, godziny pracy, ostatni autotest, temperatura);
+- dyski (model, rozmiar, godziny pracy, ostatni autotest, temperatura i pasek postępu
+  podczas autotestu);
 - systemy plików z paskiem zajętości i progami (tylko do odczytu jest oznaczane);
 - macierze RAID i pule ZFS (stan, pojemność, ostatni scrub);
 - karty graficzne (temperatura, moc, wentylator, paski obciążenia i pamięci wideo);

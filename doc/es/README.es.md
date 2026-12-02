@@ -113,7 +113,7 @@ la opción está activada). Una actualización:
 | Menú | Ajustes |
 |---|---|
 | General | idioma, actualizaciones automáticas del agente, *botón de reinicio* (opcional), *Wake-on-LAN* cuando está fuera de línea (opcional, dirección de difusión opcional; no se ofrece para Raspberry Pi), *botón de actualización de paquetes* (opcional, equipos apt) |
-| Disks | intervalo de lectura SMART, umbrales de temperatura, programación de los autotests (corto / largo / franja horaria), discos ignorados |
+| Disks | intervalo de lectura SMART, umbrales de temperatura, programación de los autotests (corto / largo / franja horaria / progreso), discos ignorados |
 | Filesystems | puntos de montaje que deben estar montados, puntos de montaje que vigilar, umbrales de espacio usado |
 | dirvish backups | bancos (por defecto: `master.conf`), vaults ignorados, antigüedad máxima, longitud de la línea de tiempo, tratamiento del código 24 de rsync |
 | Jobs | añadir / editar / eliminar tareas: archivo más reciente que coincide con un patrón (+ regex de éxito opcional), o un informe enviado con `host-agent report` |
@@ -172,7 +172,8 @@ show_restart: true          # botón de reinicio (requiere la opción de reinici
 - problemas actuales con su mensaje;
 - indicadores del sistema (temperatura de CPU, carga, memoria, tiempo en marcha, reinicio pendiente, alimentación, reloj,
   actualizaciones, servicios, registro del kernel);
-- discos (modelo, tamaño, horas de funcionamiento, último autotest, temperatura);
+- discos (modelo, tamaño, horas de funcionamiento, último autotest, temperatura y una
+  barra de progreso mientras se ejecuta un autotest);
 - sistemas de archivos con barra de uso y umbrales (solo lectura señalado);
 - matrices RAID y pools ZFS (estado, capacidad, último scrub);
 - tarjetas gráficas (temperatura, potencia, ventilador, barras de carga y de memoria de vídeo);

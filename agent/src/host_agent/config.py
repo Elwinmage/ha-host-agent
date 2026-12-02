@@ -118,6 +118,13 @@ class SelfTestSchedule:
     long_interval_days: int = 7  # 0 = never
     # Local time window "HH:MM-HH:MM" (may cross midnight); empty = any time
     window: str = "02:00-06:00"
+    # While a self-test runs, republish its progress every N seconds (0 = normal
+    # interval). Clamped to 30 s by the collector; no disk access on its own.
+    progress_interval: int = 300
+    # Read the real percentage from the drive instead of estimating it from the
+    # elapsed time. Off by default: on some USB bridges, reading SMART data
+    # during a self-test aborts the test.
+    progress_poll: bool = False
 
     def in_window(self, now: datetime) -> bool:
         if not self.window:
@@ -480,9 +487,13 @@ def _parse_selftest(data: Any, path: str) -> SelfTestSchedule:
         short_interval_hours=_typed(section, "short_interval_hours", int, d.short_interval_hours, path),
         long_interval_days=_typed(section, "long_interval_days", int, d.long_interval_days, path),
         window=_typed(section, "window", str, d.window, path),
+        progress_interval=_typed(section, "progress_interval", int, d.progress_interval, path),
+        progress_poll=_typed(section, "progress_poll", bool, d.progress_poll, path),
     )
     if schedule.short_interval_hours < 0 or schedule.long_interval_days < 0:
         raise ConfigError(f"'{path}': intervals must be positive (0 disables)")
+    if schedule.progress_interval < 0:
+        raise ConfigError(f"'{path}.progress_interval' must be positive (0 disables)")
     if schedule.window:
         _parse_window(schedule.window)
     return schedule

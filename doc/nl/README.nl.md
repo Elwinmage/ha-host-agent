@@ -113,7 +113,7 @@ optie aan staat). Een update:
 | Menu | Instellingen |
 |---|---|
 | General | taal, automatische updates van de agent, *herstartknop* (optioneel), *Wake-on-LAN* wanneer de host offline is (optioneel, optioneel broadcastadres; niet aangeboden voor Raspberry Pi), *knop voor pakketupgrades* (optioneel, apt-hosts) |
-| Disks | SMART-leesinterval, temperatuurdrempels, planning van de zelftests (kort / lang / tijdvenster), genegeerde schijven |
+| Disks | SMART-leesinterval, temperatuurdrempels, planning van de zelftests (kort / lang / tijdvenster / voortgang), genegeerde schijven |
 | Filesystems | koppelpunten die gekoppeld moeten zijn, te bewaken koppelpunten, drempels voor gebruikte ruimte |
 | dirvish backups | banks (standaard: `master.conf`), genegeerde vaults, maximale leeftijd, lengte van de tijdlijn, afhandeling van rsync-code 24 |
 | Jobs | jobs toevoegen / bewerken / verwijderen: nieuwste bestand dat op een patroon past (+ optionele succes-regex), of een rapport gepusht met `host-agent report` |
@@ -172,7 +172,8 @@ show_restart: true          # herstartknop (vereist de herstartoptie van de inte
 - huidige problemen met hun melding;
 - systeemchips (CPU-temperatuur, belasting, geheugen, uptime, wachtende herstart, voeding, klok,
   updates, services, kernellog);
-- schijven (model, grootte, bedrijfsuren, laatste zelftest, temperatuur);
+- schijven (model, grootte, bedrijfsuren, laatste zelftest, temperatuur en een
+  voortgangsbalk tijdens een zelftest);
 - bestandssystemen met gebruiksbalk en drempels (alleen-lezen wordt gemarkeerd);
 - RAID-arrays en ZFS-pools (toestand, capaciteit, laatste scrub);
 - grafische kaarten (temperatuur, vermogen, ventilator, balken voor belasting en videogeheugen);

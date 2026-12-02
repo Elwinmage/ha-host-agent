@@ -85,6 +85,7 @@ One device per host (`host_agent_<node_id>`). Entity ids are stable:
 | Disk (binary_sensor, problem) | `disk_<serial>` | attributes: model, serial, device, power-on hours, self-test info, watched attributes, `severity`, `issues` |
 | Disk temperature | `disk_<serial>_temperature` | unknown when the USB bridge does not report it |
 | Last successful self-test | `disk_<serial>_selftest_age` | power-on hours since; only when the drive supports self-tests |
+| Self-test progress | `disk_<serial>_selftest_progress` | % while a test runs, unknown otherwise; diagnostic |
 | Start short / long self-test (buttons) | `disk_<serial>_selftest_short`, `_long` | config category |
 | Filesystem (binary_sensor, problem) | `fs_<mount>` | attributes: mountpoint, source, fstype, sizes, thresholds |
 | Used space | `fs_<mount>_used_pct` | % (same formula as `df`) |
@@ -148,7 +149,8 @@ A known disk, or a `required` mountpoint, that disappears is reported as a
 - **SCSI**: overall health, grown defects.
 - smartctl exit status bits are decoded (e.g. bit 2 "some commands failed", typical
   of a USB bridge queried without `-d sat`).
-- While a self-test runs, the drive is not polled (some USB bridges abort it).
+- While a self-test runs, the drive is not polled (some USB bridges abort it): its
+  progress is estimated from the elapsed time, unless `selftest.progress_poll` is set.
 
 ### Self-tests
 
@@ -158,6 +160,14 @@ The agent schedules SMART self-tests itself (`smart.selftest`): a long test ever
 on restart and tests run by other tools are taken into account. After starting a
 test, the agent does not query the drive until the expected duration has elapsed.
 Each disk also exposes **Start short/long self-test** buttons.
+
+While a test runs, the progress (%), its kind, the minutes left and the expected end
+are published in the attributes of the disk sensor and as `selftest_progress`. By
+default it is an estimate from the elapsed time and the duration announced by the
+drive, refreshed every `selftest.progress_interval` seconds without touching the
+drive; with `selftest.progress_poll`, the agent reads the real percentage on the
+drive instead and notices as soon as the test is over. A test started elsewhere
+(smartd, another tool) is picked up with the percentage the drive reports.
 
 Disable any `-s` schedule in `/etc/smartd.conf` (or smartd itself) to avoid
 two schedulers fighting over the drive.

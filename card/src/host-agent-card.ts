@@ -669,8 +669,18 @@ export class HostAgentCard extends LitElement {
           const attrs = disk.entity.attributes;
           const temp = numberState(disk.metric("temperature"));
           const ageHours = numberState(disk.metric("selftest_age"));
+          const running = Boolean(attrs.selftest_in_progress);
+          const long = attrs.selftest_kind === "long";
+          const short = attrs.selftest_kind === "short";
+          // Published by the agent while a test runs, missing on drives without a percentage
+          const progress = running ? numberState(disk.metric("selftest_progress")) : undefined;
           const details = [
-            attrs.selftest_in_progress ? this.t("selftest_running") : undefined,
+            running
+              ? this.t(long ? "selftest_running_long" : short ? "selftest_running_short" : "selftest_running")
+              : undefined,
+            running && attrs.selftest_eta
+              ? this.t("selftest_eta", { time: relativeTime(this.hass, attrs.selftest_eta) })
+              : undefined,
             attrs.device,
             attrs.capacity_bytes ? formatBytes(this.hass, attrs.capacity_bytes) : undefined,
             attrs.power_on_hours
@@ -688,9 +698,12 @@ export class HostAgentCard extends LitElement {
               <div class="info">
                 <div class="primary">${attrs.model || attrs.label || disk.objectId}</div>
                 <div class="secondary">${disk.missing ? this.t("missing") : details.join(" · ")}</div>
+                ${running
+                  ? this.bar(this.t(long ? "selftest_bar_long" : short ? "selftest_bar_short" : "selftest_bar"), progress)
+                  : nothing}
               </div>
               ${temp !== undefined ? html`<div class="value">${temp} °C</div>` : nothing}
-              ${attrs.selftest_in_progress ? html`<ha-icon class="spin" icon="mdi:progress-clock"></ha-icon>` : nothing}
+              ${running ? html`<ha-icon class="spin" icon="mdi:progress-clock"></ha-icon>` : nothing}
               ${this.renderSelfTest(disk, offline)}
             </div>
             ${this.renderDiskMenu(disk)} ${this.renderSubjectIssues(disk)}

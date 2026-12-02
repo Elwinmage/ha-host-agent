@@ -16,6 +16,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "disk_health": "Disk {label}",
         "disk_temperature": "Temperature {label}",
         "disk_selftest_age": "Last successful self-test {label}",
+        "disk_selftest_progress": "Self-test progress {label}",
         "disk_selftest_short": "Start short self-test {label}",
         "disk_selftest_long": "Start long self-test {label}",
         # Filesystem entities
@@ -119,6 +120,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "disk_health": "Disque {label}",
         "disk_temperature": "Température {label}",
         "disk_selftest_age": "Dernier auto-test réussi {label}",
+        "disk_selftest_progress": "Avancement de l'auto-test {label}",
         "disk_selftest_short": "Lancer un auto-test court {label}",
         "disk_selftest_long": "Lancer un auto-test long {label}",
         "fs_problem": "Système de fichiers {mount}",

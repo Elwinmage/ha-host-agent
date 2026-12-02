@@ -110,7 +110,7 @@ option is enabled). An update:
 | Menu | Settings |
 |---|---|
 | General | language, automatic agent updates, *reboot button* (opt-in), *Wake-on-LAN* when offline (opt-in, optional broadcast address; not offered for Raspberry Pi), *package upgrade button* (opt-in, apt hosts) |
-| Disks | SMART reading interval, temperature thresholds, self-test schedule (short / long / time window), ignored disks |
+| Disks | SMART reading interval, temperature thresholds, self-test schedule (short / long / time window / progress), ignored disks |
 | Filesystems | mountpoints that must be mounted, mountpoints to watch, used space thresholds |
 | dirvish backups | banks (default: `master.conf`), ignored vaults, maximum age, timeline length, rsync 24 handling |
 | Jobs | add / edit / delete jobs: newest file matching a glob (+ optional success regex), or a report pushed with `host-agent report` |
@@ -169,7 +169,8 @@ show_restart: true          # reboot button (needs the integration's reboot opti
 - current issues with their message;
 - system chips (CPU temperature, load, memory, uptime, pending reboot, power, clock,
   updates, services, kernel log);
-- disks (model, size, power-on hours, last self-test, temperature);
+- disks (model, size, power-on hours, last self-test, temperature, and a progress
+  bar while a self-test runs);
 - filesystems with usage bar and thresholds (read-only flagged);
 - RAID arrays and ZFS pools (state, capacity, last scrub);
 - graphics cards (temperature, power, fan, load and video memory bars);

@@ -113,7 +113,7 @@ l'opzione è attiva). Un aggiornamento:
 | Menu | Impostazioni |
 |---|---|
 | General | lingua, aggiornamenti automatici dell'agente, *pulsante di riavvio* (facoltativo), *Wake-on-LAN* quando è offline (facoltativo, indirizzo di broadcast opzionale; non proposto per Raspberry Pi), *pulsante di aggiornamento dei pacchetti* (facoltativo, host apt) |
-| Disks | intervallo di lettura SMART, soglie di temperatura, pianificazione degli autotest (breve / lungo / fascia oraria), dischi ignorati |
+| Disks | intervallo di lettura SMART, soglie di temperatura, pianificazione degli autotest (breve / lungo / fascia oraria / avanzamento), dischi ignorati |
 | Filesystems | punti di mount che devono essere montati, punti di mount da sorvegliare, soglie di spazio usato |
 | dirvish backups | bank (predefinito: `master.conf`), vault ignorati, età massima, lunghezza della cronologia, gestione del codice 24 di rsync |
 | Jobs | aggiungere / modificare / eliminare job: il file più recente che corrisponde a un modello (+ regex di successo opzionale), oppure un rapporto inviato con `host-agent report` |
@@ -172,7 +172,8 @@ show_restart: true          # pulsante di riavvio (richiede l'opzione di riavvio
 - problemi in corso con il loro messaggio;
 - indicatori di sistema (temperatura CPU, carico, memoria, tempo di attività, riavvio in sospeso, alimentazione, orologio,
   aggiornamenti, servizi, log del kernel);
-- dischi (modello, dimensione, ore di funzionamento, ultimo autotest, temperatura);
+- dischi (modello, dimensione, ore di funzionamento, ultimo autotest, temperatura e una
+  barra di avanzamento durante un autotest);
 - filesystem con barra di occupazione e soglie (sola lettura segnalata);
 - array RAID e pool ZFS (stato, capacità, ultimo scrub);
 - schede grafiche (temperatura, potenza, ventola, barre di carico e di memoria video);

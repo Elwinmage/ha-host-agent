@@ -8,7 +8,7 @@ import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from host_agent.collectors.base import Collector, CommandRunner, run_command
@@ -43,7 +43,8 @@ ATA_ST_INTERRUPTED = 2
 ATA_ST_FAILURES = {3, 4, 5, 6, 7, 8}
 ATA_ST_IN_PROGRESS = 15
 
-# NVMe self-test results
+# NVMe self-test operations and results
+NVME_ST_CODES = {1: "short", 2: "long"}
 NVME_ST_OK = 0
 NVME_ST_FAILURES = {5, 6, 7}
 NVME_ST_UNUSED = 15
@@ -59,6 +60,9 @@ NVME_CRITICAL_FLAGS = {
 
 # Minimum delay between two scheduled start attempts on the same disk (seconds)
 AUTO_RETRY_DELAY = 6 * 3600
+
+# Floor for selftest.progress_interval, to keep the polling light on the drive
+MIN_PROGRESS_INTERVAL = 30
 
 # Standard ATA self-test log stores a 16-bit power-on-hours timestamp
 ATA_LIFETIME_WRAP = 65536
@@ -77,6 +81,11 @@ class SelfTestInfo:
     aborted_since_ok: int = 0
     last_result: str | None = None
     failed: dict[str, Any] | None = None
+    # Running test: kind, completion (%), minutes left and expected end (local ISO time)
+    kind: str | None = None
+    progress: int | None = None
+    remaining_minutes: int | None = None
+    eta: str | None = None
 
 
 @dataclass
@@ -116,6 +125,10 @@ class DiskReport:
             "selftest_last_result": self.selftest.last_result,
             "selftests_aborted_since_last_ok": self.selftest.aborted_since_ok,
             "selftest_last_attempt_hours": self.selftest.last_attempt_hours,
+            "selftest_kind": self.selftest.kind,
+            "selftest_progress": self.selftest.progress,
+            "selftest_remaining_minutes": self.selftest.remaining_minutes,
+            "selftest_eta": self.selftest.eta,
         }
         attrs.update(self.extra)
         return attrs
@@ -148,8 +161,14 @@ def _parse_ata_selftest(data: dict[str, Any], poh: int | None) -> SelfTestInfo:
     smart_data = data.get("ata_smart_data") or {}
     info.supported = bool((smart_data.get("capabilities") or {}).get("self_tests_supported"))
     status = (smart_data.get("self_test") or {}).get("status") or {}
-    if isinstance(status.get("value"), int) and status["value"] >> 4 == ATA_ST_IN_PROGRESS:
+    value = status.get("value")
+    if isinstance(value, int) and value >> 4 == ATA_ST_IN_PROGRESS:
         info.in_progress = True
+        # smartctl exposes the remaining percentage in 10 % steps (lower nibble)
+        remaining = status.get("remaining_percent")
+        if not isinstance(remaining, int):
+            remaining = (value & 0xF) * 10
+        info.progress = max(0, min(100, 100 - remaining))
     polling = (smart_data.get("self_test") or {}).get("polling_minutes") or {}
     info.poll_minutes = int(polling.get("extended") or polling.get("short") or 0)
     info.short_minutes = int(polling.get("short") or info.short_minutes)
@@ -202,6 +221,11 @@ def _parse_nvme_selftest(data: dict[str, Any], poh: int | None) -> SelfTestInfo:
     current = (log.get("current_self_test_operation") or {}).get("value")
     info.in_progress = isinstance(current, int) and current != 0
     info.poll_minutes = 10
+    if info.in_progress:
+        info.kind = NVME_ST_CODES.get(int(current or 0))
+        done = log.get("current_self_test_completion_percent")
+        if isinstance(done, int):
+            info.progress = max(0, min(100, done))
 
     table = log.get("table") or []
     for entry in table:
@@ -236,6 +260,24 @@ def _parse_nvme_selftest(data: dict[str, Any], poh: int | None) -> SelfTestInfo:
                 "status": (latest_meaningful.get("self_test_result") or {}).get("string", "?"),
             }
     return info
+
+
+def progress_args(protocol: str | None) -> list[str]:
+    """Cheapest smartctl arguments returning the self-test status of a drive."""
+    if protocol == "NVMe":
+        return ["--json=c", "-l", "selftest"]
+    return ["--json=c", "-c"]
+
+
+def parse_progress(data: dict[str, Any], protocol: str | None) -> SelfTestInfo | None:
+    """Self-test status out of a `-c` / `-l selftest` output (None when unreadable)."""
+    if protocol == "NVMe":
+        if not data.get("nvme_self_test_log"):
+            return None
+        return _parse_nvme_selftest(data, None)
+    if not data.get("ata_smart_data"):
+        return None
+    return _parse_ata_selftest(data, None)
 
 
 def parse_smart(
@@ -430,6 +472,10 @@ class SmartCollector(Collector):
         self._manual: dict[str, str] = {}
         # Last scheduled start attempt per disk (monotonic), to avoid retry loops
         self._last_auto_start: dict[str, float] = {}
+        # Running tests: device -> (monotonic start, kind if known, expected minutes)
+        self._started: dict[str, tuple[float, str | None, int]] = {}
+        # True while a self-test runs somewhere, to poll the progress more often
+        self._running = False
 
     def on_command(self, key: str) -> bool:
         for kind in ("short", "long"):
@@ -452,6 +498,65 @@ class SmartCollector(Collector):
             if last_any is None or last_any >= sched.short_interval_hours:
                 return "short"
         return None
+
+    def _estimate(self, report: DiskReport, now: float, percent: int | None) -> None:
+        """Keep the progress and the expected end of a running test up to date.
+
+        `percent` is the completion the drive itself just reported, if any. Without
+        it the progress is derived from the time elapsed since the test started,
+        which costs nothing and keeps the drive alone while it works.
+        """
+        st = report.selftest
+        hint = self._started.get(report.device)
+        if hint is None and percent is not None and st.poll_minutes > 0:
+            # Test started outside the agent (or before a restart): rebuild its start
+            # from the percentage reported and the duration announced by the drive
+            total = st.poll_minutes * 60.0
+            hint = (now - total * percent / 100.0, st.kind, st.poll_minutes)
+            self._started[report.device] = hint
+        if hint is None:
+            st.progress = percent
+            return
+
+        started, kind, minutes = hint
+        st.kind = st.kind or kind
+        total = minutes * 60.0
+        elapsed = max(now - started, 0.0)
+        if percent is not None:
+            st.progress = percent
+        elif total > 0:
+            st.progress = int(min(99.0, elapsed / total * 100.0))
+        if st.progress is None or total <= 0:
+            return
+        # Derived from the progress itself, so both figures always agree
+        remaining = total * (100 - st.progress) / 100.0
+        st.remaining_minutes = round(remaining / 60.0)
+        st.eta = (self.local_now() + timedelta(seconds=remaining)).isoformat(timespec="minutes")
+
+    def _refresh_progress(self, device: SmartDevice, report: DiskReport, now: float) -> bool:
+        """Refresh a held report while a test runs; False once the test is over."""
+        if not self.cfg.selftest.progress_poll:
+            self._estimate(report, now, None)  # no access to the drive at all
+            return True
+        args = progress_args(report.protocol)
+        if device.type:
+            args += ["-d", device.type]
+        res = self.run(self._cmd(*args, device.name), self.cfg.timeout)
+        try:
+            fresh = parse_progress(json.loads(res.stdout or "{}"), report.protocol)
+        except json.JSONDecodeError:
+            fresh = None
+        if fresh is None:  # unreadable status: keep the held report, do not insist
+            _LOGGER.debug("No self-test status for %s, keeping held data", device.name)
+            self._estimate(report, now, None)
+            return True
+        if not fresh.in_progress:
+            _LOGGER.info("Self-test over on %s, reading the drive again", device.name)
+            return False
+        if fresh.kind:
+            report.selftest.kind = fresh.kind
+        self._estimate(report, now, fresh.progress)
+        return True
 
     def _maybe_start_selftest(self, device: SmartDevice, report: DiskReport, now: float) -> None:
         st = report.selftest
@@ -488,6 +593,9 @@ class SmartCollector(Collector):
             minutes,
         )
         st.in_progress = True
+        st.kind = kind
+        self._started[device.name] = (now, kind, minutes)
+        self._estimate(report, now, 0)
         report.extra["selftest_started"] = {
             "kind": kind,
             "manual": manual,
@@ -498,6 +606,10 @@ class SmartCollector(Collector):
 
     @property
     def interval(self) -> int:
+        # Come back sooner while a self-test runs, to publish its progress
+        fast = self.cfg.selftest.progress_interval
+        if self._running and fast > 0:
+            return min(self.cfg.interval, max(fast, MIN_PROGRESS_INTERVAL))
         return self.cfg.interval
 
     def _cmd(self, *args: str) -> list[str]:
@@ -542,26 +654,31 @@ class SmartCollector(Collector):
         result = CollectorResult()
         seen: set[str] = set()
         now = self.clock()
+        running = False
         for device in self.discover():
             held = self._held.get(device.name)
-            if held and now < held[0]:
+            if held and now < held[0] and self._refresh_progress(device, held[1], now):
                 report = held[1]
                 _LOGGER.debug("Self-test running on %s, reusing previous data", device.name)
             else:
+                self._held.pop(device.name, None)
                 data, rc = self.query(device)
                 report = parse_smart(data, device.name, self.cfg, self.t, rc)
                 if report.serial and report.serial in self.cfg.exclude:
                     continue
                 if report.selftest.in_progress:
+                    self._estimate(report, now, report.selftest.progress)
                     wait = max(report.selftest.poll_minutes, 2) * 60 + 60
                     self._held[device.name] = (now + wait, report)
                 else:
-                    self._held.pop(device.name, None)
+                    self._started.pop(device.name, None)
                     self._maybe_start_selftest(device, report, now)
             if report.key in seen:  # same disk reachable through two paths
                 continue
             seen.add(report.key)
+            running = running or report.selftest.in_progress
             result.extend(self._to_result(report))
+        self._running = running
         return result
 
     def _to_result(self, report: DiskReport) -> CollectorResult:
@@ -606,6 +723,21 @@ class SmartCollector(Collector):
                 )
             )
             readings.append(Reading(key=f"{key}_selftest_age", state=report.selftest.last_ok_hours))
+            entities.append(
+                EntitySpec(
+                    key=f"{key}_selftest_progress",
+                    platform="sensor",
+                    name=self.t("disk_selftest_progress", label=label),
+                    unit="%",
+                    state_class="measurement",
+                    entity_category="diagnostic",
+                    icon="mdi:progress-check",
+                    precision=0,
+                    **common,
+                )
+            )
+            # Only valued while a test runs: unknown the rest of the time
+            readings.append(Reading(key=f"{key}_selftest_progress", state=report.selftest.progress))
             for kind, icon in (("short", "mdi:play-circle-outline"), ("long", "mdi:play-speed")):
                 entities.append(
                     EntitySpec(

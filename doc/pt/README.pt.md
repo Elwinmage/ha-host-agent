@@ -113,7 +113,7 @@ opção está ativada). Uma atualização:
 | Menu | Definições |
 |---|---|
 | General | idioma, atualizações automáticas do agente, *botão de reinício* (opcional), *Wake-on-LAN* quando está offline (opcional, endereço de difusão opcional; não proposto para Raspberry Pi), *botão de atualização de pacotes* (opcional, máquinas apt) |
-| Disks | intervalo de leitura SMART, limiares de temperatura, agendamento dos autotestes (curto / longo / janela horária), discos ignorados |
+| Disks | intervalo de leitura SMART, limiares de temperatura, agendamento dos autotestes (curto / longo / janela horária / progresso), discos ignorados |
 | Filesystems | pontos de montagem que têm de estar montados, pontos de montagem a vigiar, limiares de espaço usado |
 | dirvish backups | bancos (predefinição: `master.conf`), vaults ignorados, idade máxima, comprimento da linha temporal, tratamento do código 24 do rsync |
 | Jobs | adicionar / editar / eliminar tarefas: ficheiro mais recente que corresponde a um padrão (+ regex de sucesso opcional), ou um relatório enviado com `host-agent report` |
@@ -172,7 +172,8 @@ show_restart: true          # botão de reinício (requer a opção de reinício
 - problemas atuais com a respetiva mensagem;
 - indicadores do sistema (temperatura do CPU, carga, memória, tempo de atividade, reinício pendente, alimentação, relógio,
   atualizações, serviços, registo do kernel);
-- discos (modelo, tamanho, horas de funcionamento, último autoteste, temperatura);
+- discos (modelo, tamanho, horas de funcionamento, último autoteste, temperatura e uma
+  barra de progresso durante um autoteste);
 - sistemas de ficheiros com barra de ocupação e limiares (só de leitura assinalado);
 - matrizes RAID e pools ZFS (estado, capacidade, último scrub);
 - placas gráficas (temperatura, potência, ventoinha, barras de carga e de memória de vídeo);

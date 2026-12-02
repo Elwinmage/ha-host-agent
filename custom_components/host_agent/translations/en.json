@@ -125,11 +125,14 @@
           "selftest_short_hours": "Short self-test every (0 = never)",
           "selftest_long_days": "Long self-test every (0 = never)",
           "selftest_window": "Self-test time window",
+          "selftest_progress_interval": "Refresh the self-test progress every (0 = reading interval)",
+          "selftest_progress_poll": "Read the self-test progress from the disk",
           "selftest_max_age_hours": "Warn when no successful self-test for (0 = never)",
           "exclude": "Ignored disks (device or serial number)"
         },
         "data_description": {
           "selftest_window": "Local time, HH:MM-HH:MM (may cross midnight), empty = any time.",
+          "selftest_progress_poll": "Exact percentage instead of an estimate from the elapsed time, but the disk is read while it works: some USB bridges abort the test.",
           "interval_minutes": "Keep it long on USB bridges: frequent reads can abort self-tests."
         }
       },

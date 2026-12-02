@@ -113,7 +113,7 @@ Option aktiviert ist). Eine Aktualisierung:
 | Menü | Einstellungen |
 |---|---|
 | General | Sprache, automatische Aktualisierungen des Agenten, *Neustart-Schaltfläche* (optional), *Wake-on-LAN* bei Offline-Host (optional, optionale Broadcast-Adresse; nicht für Raspberry Pi angeboten), *Schaltfläche für Paket-Upgrades* (optional, apt-Hosts) |
-| Disks | SMART-Leseintervall, Temperaturschwellen, Zeitplan der Selbsttests (kurz / lang / Zeitfenster), ignorierte Festplatten |
+| Disks | SMART-Leseintervall, Temperaturschwellen, Zeitplan der Selbsttests (kurz / lang / Zeitfenster / Fortschritt), ignorierte Festplatten |
 | Filesystems | Einhängepunkte, die eingehängt sein müssen, zu überwachende Einhängepunkte, Schwellen für belegten Platz |
 | dirvish backups | Banks (Standard: `master.conf`), ignorierte Vaults, Höchstalter, Länge der Zeitleiste, Behandlung von rsync-Code 24 |
 | Jobs | Jobs hinzufügen / bearbeiten / löschen: neueste Datei, die auf ein Muster passt (+ optionaler Erfolgs-Regex), oder ein mit `host-agent report` gesendeter Bericht |
@@ -172,7 +172,8 @@ show_restart: true          # Neustart-Schaltfläche (braucht die Neustart-Optio
 - aktuelle Probleme mit ihrer Meldung;
 - System-Chips (CPU-Temperatur, Last, Arbeitsspeicher, Laufzeit, ausstehender Neustart, Stromversorgung, Uhr,
   Aktualisierungen, Dienste, Kernel-Log);
-- Festplatten (Modell, Größe, Betriebsstunden, letzter Selbsttest, Temperatur);
+- Festplatten (Modell, Größe, Betriebsstunden, letzter Selbsttest, Temperatur und ein
+  Fortschrittsbalken während eines Selbsttests);
 - Dateisysteme mit Belegungsbalken und Schwellen (schreibgeschützt wird markiert);
 - RAID-Arrays und ZFS-Pools (Zustand, Kapazität, letzter Scrub);
 - Grafikkarten (Temperatur, Leistung, Lüfter, Balken für Last und Videospeicher);
