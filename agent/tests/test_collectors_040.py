@@ -6,6 +6,7 @@ from __future__ import annotations
 import gzip
 import io
 import os
+import tempfile
 from collections import Counter
 from datetime import datetime, timedelta
 
@@ -25,7 +26,7 @@ from host_agent.collectors.kernel import KernelCollector, UsbFilter, classify, l
 from host_agent.collectors.services import ServicesCollector, parse_failed
 from host_agent.collectors.storage import StorageCollector, parse_mdstat
 from host_agent.collectors.system import SystemCollector
-from host_agent.collectors.updates import UpdatesCollector, parse_apt_simulation, parse_dnf
+from host_agent.collectors.updates import UpdatesCollector, dnf_env, parse_apt_simulation, parse_dnf
 from host_agent.config import (
     DirvishConfig,
     FilesystemConfig,
@@ -290,6 +291,23 @@ def test_dnf():
     pending = parse_dnf(check, sec)
     assert pending.packages == ["kernel", "openssl-libs"]
     assert pending.security == ["openssl-libs-1:3.2.2-9.fc41.x86_64"]
+
+
+def test_dnf_collect(t_en, monkeypatch):
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/dnf" if name == "dnf" else None)
+    monkeypatch.setenv("STATE_DIRECTORY", "/var/lib/host-agent")
+    check = "kernel.x86_64    6.11.4-301.fc41    updates\nopenssl-libs.x86_64  1:3.2.2-9.fc41  updates\n"
+    sec = "FEDORA-2026-1 Important/Sec. openssl-libs-1:3.2.2-9.fc41.x86_64\n"
+    run = FakeRun({"check-update": CommandResult(100, check, ""), "updateinfo": CommandResult(0, sec, "")})
+    r = readings(UpdatesCollector(UpdatesConfig(), t_en, runner=run).collect())
+    assert r["updates_pending"].state == 2 and r["updates_security"].state == 1
+    # dnf5 writes under $HOME even for a cache-only query: it must be writable
+    assert "HOME=/var/lib/host-agent" in run.calls[0]
+
+
+def test_dnf_env_falls_back_outside_systemd(monkeypatch):
+    monkeypatch.delenv("STATE_DIRECTORY", raising=False)
+    assert f"HOME={tempfile.gettempdir()}" in dnf_env()
 
 
 # --------------------------------------------------------------------------- #

@@ -19,6 +19,9 @@ AmbientCapabilities=CAP_SYS_RAWIO CAP_SYS_ADMIN CAP_DAC_READ_SEARCH
 CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN CAP_DAC_READ_SEARCH
 NoNewPrivileges=yes
 
+# The system user has no home: point HOME at the state directory, otherwise
+# tools that insist on writing there (dnf5) fail on a read-only filesystem.
+Environment=HOME=%S/host-agent
 StateDirectory=host-agent
 StateDirectoryMode=0750
 ConfigurationDirectory=host-agent

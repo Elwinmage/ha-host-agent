@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
+import tempfile
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -41,6 +43,27 @@ def deferred_packages(text: str) -> set[str]:
         else:
             in_block = False
     return names
+
+
+def dnf_env() -> list[str]:
+    """`env` prefix giving dnf a writable HOME, whatever the host layout.
+
+    The agent runs as a system user without a home directory, under
+    ProtectHome=read-only and ProtectSystem=strict. Even for a cache-only
+    query, dnf5 insists on creating $HOME/.local/state and fails with
+    "Read-only file system" when $HOME is not writable, which is what happens
+    on image-based systems (Fedora Atomic, Bazzite...) where /home is
+    /var/home. The service state directory is writable; /tmp (private to the
+    unit) is the fallback when the agent runs outside systemd.
+    """
+    base = os.environ.get("STATE_DIRECTORY", "").split(":")[0] or tempfile.gettempdir()
+    return [
+        "env",
+        f"HOME={base}",
+        f"XDG_STATE_HOME={base}/dnf-state",
+        f"XDG_CACHE_HOME={base}/dnf-cache",
+        f"XDG_CONFIG_HOME={base}/dnf-config",
+    ]
 
 
 def parse_apt_simulation(text: str) -> Pending:
@@ -102,10 +125,10 @@ class UpdatesCollector(Collector):
                 raise RuntimeError(f"apt-get -s: {res.stderr.strip()[:200]}")
             return parse_apt_simulation(res.stdout)
         if shutil.which("dnf"):
-            res = self.run(["dnf", "-q", "-C", "check-update"], 300)
+            res = self.run([*dnf_env(), "dnf", "-q", "-C", "check-update"], 300)
             if res.returncode not in (0, 100):
                 raise RuntimeError(f"dnf check-update: {res.stderr.strip()[:200]}")
-            sec = self.run(["dnf", "-q", "-C", "updateinfo", "list", "--security"], 300)
+            sec = self.run([*dnf_env(), "dnf", "-q", "-C", "updateinfo", "list", "--security"], 300)
             return parse_dnf(res.stdout, sec.stdout if sec.returncode == 0 else "")
         return None
 
