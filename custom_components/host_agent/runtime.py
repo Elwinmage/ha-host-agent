@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import json
 import logging
@@ -37,6 +38,7 @@ from .const import (
     CONF_MQTT_PASSWORD,
     CONF_NODE_ID,
     CONF_PRIVATE_KEY,
+    CONF_WAKE_FALLBACK,
     CONF_WOL_BROADCAST,
     DEFAULT_BASE_TOPIC,
     DEFAULT_WOL_BROADCAST,
@@ -99,6 +101,8 @@ class HostAgentRuntime:
         # woken up. The flag lapses shortly after it reports again.
         self._suspended = False
         self._suspend_lapse: float | None = None
+        # A fallback hardware clock alarm is armed: disarm it once the host reports again
+        self._wake_alarm = False
         # Last package upgrade: {"state": idle|running|ok|failed, started, finished, exit, log}
         self.upgrade: dict[str, Any] = {"state": "idle"}
         self._upgrade_task: asyncio.Task[None] | None = None
@@ -199,6 +203,12 @@ class HostAgentRuntime:
         if self.agent.online and was_online is False and self.suspend_planned:
             # Same after a wake up, however long the host slept
             self._suspend_lapse = time.monotonic() + REBOOT_RETURN_GRACE
+        if self.agent.online and was_online is False and self._wake_alarm:
+            # Back before the fallback alarm fired: it must not wake the host up again later
+            self._wake_alarm = False
+            self.hass.async_create_background_task(
+                self._clear_wake_alarm(), f"host_agent wake alarm {self.node_id}"
+            )
         self._notify()
         self._resolve_waiters()
 
@@ -366,17 +376,41 @@ class HostAgentRuntime:
         """Suspend the host to RAM through the restricted helper (Wake-on-LAN brings it back)."""
         if self.upgrade.get("state") == "running":
             raise HomeAssistantError(f"{self.entry.title}: a package upgrade is running")
+        minutes = int(self.entry.options.get(CONF_WAKE_FALLBACK) or 0)
+        armed = False
         async with self._lock:
             try:
                 async with self.ssh() as ssh:
-                    await remote.suspend(ssh)
+                    # The alarm comes first: when it cannot be armed the host stays up, rather
+                    # than sleeping without the safety net the option promises
+                    if minutes:
+                        await remote.arm_wake_alarm(ssh, minutes)
+                        armed = True
+                    try:
+                        await remote.suspend(ssh)
+                    except remote.RemoteError:
+                        # Refused (a backup is running): leave no alarm armed behind
+                        if armed:
+                            with contextlib.suppress(SshError, remote.RemoteError):
+                                await remote.arm_wake_alarm(ssh, 0)
+                            armed = False
+                        raise
             except SshError as err:
                 raise self._handle_ssh_error(err) from err
             except remote.RemoteError as err:
                 raise self._remote_failure(err) from err
         self._suspended = True
         self._suspend_lapse = None
+        self._wake_alarm = armed
         self._notify()
+
+    async def _clear_wake_alarm(self) -> None:
+        """Disarm the fallback alarm: Wake-on-LAN brought the host back before it fired."""
+        try:
+            async with self.ssh() as ssh:
+                await remote.arm_wake_alarm(ssh, 0)
+        except (SshError, remote.RemoteError) as err:
+            _LOGGER.debug("%s: cannot disarm the fallback wake up alarm: %s", self.entry.title, err)
 
     async def _ask_refresh(self) -> None:
         """Have the agent re-run its collectors now, so the pending package count follows."""

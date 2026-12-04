@@ -71,6 +71,7 @@ def fake_remote() -> Generator[MagicMock]:
     mocks.restart = AsyncMock()
     mocks.reboot = AsyncMock()
     mocks.suspend = AsyncMock()
+    mocks.arm_wake_alarm = AsyncMock()
     mocks.apt_update = AsyncMock()
     mocks.apt_upgrade = AsyncMock()
     mocks.upgrade_status = AsyncMock(return_value={"state": "idle"})
@@ -88,6 +89,7 @@ def fake_remote() -> Generator[MagicMock]:
         "restart",
         "reboot",
         "suspend",
+        "arm_wake_alarm",
         "apt_update",
         "apt_upgrade",
         "upgrade_status",

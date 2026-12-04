@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import HostAgentConfigEntry
-from .const import CONF_ALLOW_REBOOT, CONF_ALLOW_UPGRADE, CONF_WAKE_ON_LAN
+from .const import CONF_ALLOW_REBOOT, CONF_ALLOW_UPGRADE, CONF_WAKE_FALLBACK, CONF_WAKE_ON_LAN
 from .entity import HostAgentEntity
 from .runtime import HostAgentRuntime, wake_supported
 
@@ -83,6 +83,14 @@ class SuspendHostButton(_CardButton):
     @property
     def available(self) -> bool:
         return self.runtime.agent.online is True
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        # The card tells in its confirmation whether the host comes back on its own
+        return {
+            **super().extra_state_attributes,
+            "wake_fallback": int(self.runtime.entry.options.get(CONF_WAKE_FALLBACK) or 0),
+        }
 
     async def async_press(self) -> None:
         await self.runtime.async_suspend()

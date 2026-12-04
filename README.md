@@ -109,7 +109,7 @@ option is enabled). An update:
 
 | Menu | Settings |
 |---|---|
-| General | language, automatic agent updates, *reboot button* (opt-in), *Wake-on-LAN* when offline, with a *suspend button* (opt-in, optional broadcast address; not offered for Raspberry Pi), *package upgrade button* (opt-in, apt hosts) |
+| General | language, automatic agent updates, *reboot button* (opt-in), *Wake-on-LAN* when offline, with a *suspend button* (opt-in, optional broadcast address and fallback wake up delay; not offered for Raspberry Pi), *package upgrade button* (opt-in, apt hosts) |
 | Disks | SMART reading interval, temperature thresholds, self-test schedule (short / long / time window / progress), ignored disks |
 | Filesystems | mountpoints that must be mounted, mountpoints to watch, used space thresholds |
 | dirvish backups | banks (default: `master.conf`), ignored vaults, maximum age, timeline length, rsync 24 handling |
@@ -165,6 +165,13 @@ show_suspend: true          # suspend button (created with Wake-on-LAN)
   offline alert stays muted for as long as the host sleeps, and the Wake-on-LAN button
   brings it back. Hosts installed before this version must be re-authenticated once to
   get the updated helper;
+- fallback wake up delay (General options, minutes, 0 = none): before suspending, the
+  host's hardware clock is armed with `host-agent-admin wake-alarm MINUTES`
+  (`rtcwake -m no`, so the suspend still goes through systemd and its system-sleep hooks
+  keep running). A host whose Wake-on-LAN never reaches it comes back on its own instead
+  of staying unreachable until someone walks up to it. The alarm is disarmed as soon as
+  the agent reports again, and the suspend is refused outright when it cannot be armed
+  (no `rtcwake`, i.e. no `util-linux`), rather than sleeping without the safety net;
 - disks: self-test icon linking to the short / long test buttons (long test asks for
   confirmation);
 - kernel warnings (admin users): ignore a category or set a threshold per host from the

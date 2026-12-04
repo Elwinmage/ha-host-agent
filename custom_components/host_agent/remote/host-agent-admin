@@ -16,6 +16,8 @@
 #   reboot                      reboot the host (returns first, the reboot follows a few seconds later)
 #   suspend                     suspend the host to RAM (same delay; refused while a dirvish
 #                               backup runs, Wake-on-LAN brings it back)
+#   wake-alarm MINUTES          arm the hardware clock to wake the host after MINUTES, or
+#                               disarm it with 0; used as a fallback before a suspend
 #   apt-update                  apt-get update (synchronous)
 #   apt-upgrade                 start apt-get update + upgrade in the background (refused while a
 #                               dirvish backup runs); returns first
@@ -34,6 +36,7 @@ PYTHON="${HOST_AGENT_PYTHON:-/usr/bin/python3}"
 STABLE_WAIT="${HOST_AGENT_STABLE_WAIT:-8}"
 APT_GET="${HOST_AGENT_APT_GET:-apt-get}"
 PGREP="${HOST_AGENT_PGREP:-pgrep}"
+RTCWAKE="${HOST_AGENT_RTCWAKE:-rtcwake}"
 POWER_STATE="${HOST_AGENT_POWER_STATE:-${ROOT}/sys/power/state}"
 
 PREFIX="${ROOT}/opt/host-agent"
@@ -309,6 +312,23 @@ cmd_suspend() {
     echo "SUSPENDING"
 }
 
+# Fallback wake up: arm the hardware clock so the host comes back on its own when the
+# Wake-on-LAN packet never reaches it. Only the alarm is programmed here (rtcwake -m no):
+# the suspend itself still goes through systemd, so the system-sleep hooks keep running.
+cmd_wake_alarm() {
+    local minutes="${1:-}"
+    [[ "${minutes}" =~ ^[0-9]{1,4}$ ]] || die "invalid wake up delay '${minutes}'" 64
+    command -v "${RTCWAKE}" >/dev/null 2>&1 || die "rtcwake is not available on this host" 69
+    if ((minutes == 0)); then
+        "${RTCWAKE}" -m disable >/dev/null 2>&1 || die "cannot disarm the wake up alarm" 69
+        echo "WAKE_ALARM off"
+        return
+    fi
+    "${RTCWAKE}" -m no -s "$((minutes * 60))" >/dev/null 2>&1 \
+        || die "cannot arm the wake up alarm" 69
+    echo "WAKE_ALARM ${minutes}"
+}
+
 # --------------------------------------------------------------------------- #
 # Package updates (apt only)
 # --------------------------------------------------------------------------- #
@@ -447,6 +467,7 @@ case "${command}" in
     restart) cmd_restart ;;
     reboot) cmd_reboot ;;
     suspend) cmd_suspend ;;
+    wake-alarm) cmd_wake_alarm "$@" ;;
     apt-update) cmd_apt_update ;;
     apt-upgrade) cmd_apt_upgrade ;;
     apt-upgrade-run) cmd_apt_upgrade_run ;;
@@ -454,5 +475,5 @@ case "${command}" in
     apt-upgrade-log) cmd_apt_upgrade_log ;;
     read-config) cmd_read_config ;;
     uninstall) cmd_uninstall "$@" ;;
-    *) die "usage: host-agent-admin status|install VERSION SHA256|configure|rollback|restart|reboot|suspend|apt-update|apt-upgrade|apt-upgrade-status|apt-upgrade-log|read-config|uninstall [--purge]" 64 ;;
+    *) die "usage: host-agent-admin status|install VERSION SHA256|configure|rollback|restart|reboot|suspend|wake-alarm MINUTES|apt-update|apt-upgrade|apt-upgrade-status|apt-upgrade-log|read-config|uninstall [--purge]" 64 ;;
 esac

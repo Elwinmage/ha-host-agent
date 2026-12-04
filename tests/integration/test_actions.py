@@ -152,6 +152,63 @@ async def test_suspend_asks_the_helper_and_plans_a_long_outage(
         assert not runtime.suspend_planned and not runtime.outage_planned
 
 
+async def test_suspend_without_a_fallback_leaves_the_clock_alone(
+    hass: HomeAssistant, mqtt_mock, fake_remote
+) -> None:
+    await setup(hass, {"wake_on_lan": True})
+    online(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(SUSPEND).attributes["wake_fallback"] == 0
+
+    await hass.services.async_call("button", "press", {"entity_id": SUSPEND}, blocking=True)
+    fake_remote.suspend.assert_awaited_once()
+    fake_remote.arm_wake_alarm.assert_not_awaited()
+
+
+async def test_fallback_alarm_is_armed_then_disarmed_on_the_way_back(
+    hass: HomeAssistant, mqtt_mock, fake_remote
+) -> None:
+    await setup(hass, {"wake_on_lan": True, "wake_fallback": 45})
+    online(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(SUSPEND).attributes["wake_fallback"] == 45
+
+    await hass.services.async_call("button", "press", {"entity_id": SUSPEND}, blocking=True)
+    assert fake_remote.arm_wake_alarm.await_args.args[1] == 45
+    fake_remote.suspend.assert_awaited_once()
+
+    # Woken by the magic packet before the alarm fired: it must not fire later on
+    online(hass, False)
+    await hass.async_block_till_done()
+    online(hass)
+    await hass.async_block_till_done()
+    assert fake_remote.arm_wake_alarm.await_count == 2
+    assert fake_remote.arm_wake_alarm.await_args.args[1] == 0
+
+
+async def test_host_stays_up_when_the_fallback_alarm_cannot_be_armed(
+    hass: HomeAssistant, mqtt_mock, fake_remote
+) -> None:
+    await setup(hass, {"wake_on_lan": True, "wake_fallback": 45})
+    online(hass)
+    await hass.async_block_till_done()
+    fake_remote.arm_wake_alarm.side_effect = remote.RemoteError("rtcwake is not available on this host")
+    with pytest.raises(HomeAssistantError, match="rtcwake"):
+        await hass.services.async_call("button", "press", {"entity_id": SUSPEND}, blocking=True)
+    # The promised safety net is missing: better awake than asleep and unreachable
+    fake_remote.suspend.assert_not_awaited()
+
+
+async def test_a_refused_suspend_leaves_no_alarm_behind(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
+    await setup(hass, {"wake_on_lan": True, "wake_fallback": 45})
+    online(hass)
+    await hass.async_block_till_done()
+    fake_remote.suspend.side_effect = remote.RemoteError("a dirvish backup is running, suspend refused")
+    with pytest.raises(HomeAssistantError, match="backup is running"):
+        await hass.services.async_call("button", "press", {"entity_id": SUSPEND}, blocking=True)
+    assert [call.args[1] for call in fake_remote.arm_wake_alarm.await_args_list] == [45, 0]
+
+
 async def test_suspend_refused_while_packages_are_upgrading(
     hass: HomeAssistant, mqtt_mock, fake_remote
 ) -> None:

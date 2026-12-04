@@ -25,9 +25,11 @@ from .const import (
     CONF_AUTO_UPDATE,
     CONF_COLLECTORS,
     CONF_LANGUAGE,
+    CONF_WAKE_FALLBACK,
     CONF_WAKE_ON_LAN,
     CONF_WOL_BROADCAST,
     LANGUAGES,
+    WAKE_FALLBACK_MAX,
 )
 from .runtime import wake_supported
 
@@ -247,6 +249,9 @@ class HostAgentOptionsFlow(OptionsFlow):
                     ipaddress.IPv4Address(broadcast)
             except ValueError:
                 errors[CONF_WOL_BROADCAST] = "invalid_broadcast"
+            if CONF_WAKE_FALLBACK in user_input:
+                # The number selector hands back a float
+                user_input = {**user_input, CONF_WAKE_FALLBACK: _int(user_input[CONF_WAKE_FALLBACK])}
             if not errors:
                 result, errors, detail = await self._save({**options, **user_input})
                 if result:
@@ -261,6 +266,9 @@ class HostAgentOptionsFlow(OptionsFlow):
         if can_wake:
             fields[vol.Required(CONF_WAKE_ON_LAN, default=options.get(CONF_WAKE_ON_LAN, False))] = bool
             fields[vol.Optional(CONF_WOL_BROADCAST, default=options.get(CONF_WOL_BROADCAST, ""))] = str
+            fields[vol.Optional(CONF_WAKE_FALLBACK, default=options.get(CONF_WAKE_FALLBACK, 0))] = _number(
+                0, WAKE_FALLBACK_MAX, 5, "min"
+            )
         schema = vol.Schema(fields)
         return self.async_show_form(
             step_id="general", data_schema=schema, errors=errors, description_placeholders={"detail": detail}

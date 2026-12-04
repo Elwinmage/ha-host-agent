@@ -255,6 +255,52 @@ def test_suspend_refused_when_the_host_cannot_sleep(env):
     assert "cannot suspend" in res.stderr
 
 
+FAKE_RTCWAKE = """#!/bin/bash
+echo "$*" >> "${HOST_AGENT_ROOT}/rtcwake.log"
+"""
+
+
+@pytest.fixture
+def rtcwake(env):
+    """A host whose hardware clock can be armed (fake rtcwake recording its arguments)."""
+    fake = env["tmp"] / "rtcwake"
+    fake.write_text(FAKE_RTCWAKE)
+    fake.chmod(0o755)
+    env["env"]["HOST_AGENT_RTCWAKE"] = str(fake)
+    return env
+
+
+def test_wake_alarm_arms_the_clock_without_suspending(rtcwake):
+    res = helper(rtcwake, "wake-alarm", "45")
+    assert res.returncode == 0, res.stderr
+    assert "WAKE_ALARM 45" in res.stdout
+    # -m no programs the alarm only: the suspend itself still goes through systemd
+    assert "-m no -s 2700" in (rtcwake["root"] / "rtcwake.log").read_text()
+    log = rtcwake["root"] / "fake-systemctl" / "log"
+    assert not log.exists() or "suspend" not in log.read_text()
+
+
+def test_wake_alarm_disarms_on_zero(rtcwake):
+    res = helper(rtcwake, "wake-alarm", "0")
+    assert res.returncode == 0, res.stderr
+    assert "WAKE_ALARM off" in res.stdout
+    assert "-m disable" in (rtcwake["root"] / "rtcwake.log").read_text()
+
+
+def test_wake_alarm_refuses_a_bad_delay(rtcwake):
+    for bad in ("soon", "-5", "12345", ""):
+        res = helper(rtcwake, "wake-alarm", bad)
+        assert res.returncode == 64, bad
+        assert "invalid wake up delay" in res.stderr
+
+
+def test_wake_alarm_refused_without_rtcwake(env):
+    env["env"]["HOST_AGENT_RTCWAKE"] = str(env["tmp"] / "no-such-rtcwake")
+    res = helper(env, "wake-alarm", "45")
+    assert res.returncode == 69
+    assert "rtcwake is not available" in res.stderr
+
+
 FAKE_APT = """#!/bin/bash
 # Fake apt-get: records its arguments and environment; "upgrade" fails when FAKE_APT_FAIL is set
 echo "$*" >> "${HOST_AGENT_ROOT}/apt.log"

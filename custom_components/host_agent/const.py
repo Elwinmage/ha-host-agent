@@ -43,6 +43,7 @@ CONF_ALLOW_REBOOT: Final = "allow_reboot"
 CONF_WAKE_ON_LAN: Final = "wake_on_lan"
 CONF_ALLOW_UPGRADE: Final = "allow_upgrade"
 CONF_WOL_BROADCAST: Final = "wol_broadcast"
+CONF_WAKE_FALLBACK: Final = "wake_fallback"
 
 LANGUAGES: Final = ["fr", "en"]
 
@@ -65,6 +66,9 @@ EVENT_UPGRADE: Final = "host_agent_upgrade"
 
 DEFAULT_WOL_BROADCAST: Final = "255.255.255.255"
 WOL_PORT: Final = 9
+# Fallback wake up: longest delay (minutes) the hardware clock may be armed for when the
+# host is suspended from Home Assistant, so a failing Wake-on-LAN never locks the host away
+WAKE_FALLBACK_MAX: Final = 1440
 
 SERVICE_SET_KERNEL_RULE: Final = "set_kernel_rule"
 # Kernel message categories a rule can hide (the critical ones, filesystem and io, are protected)
