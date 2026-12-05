@@ -7,6 +7,8 @@ import { buildModel, firstDevice, numberState, type HostModel, type Subject } fr
 import type { HassEntity, HomeAssistant, HostAgentCardConfig, Section, Severity } from "./types";
 
 const VERSION = "__VERSION__";
+// How long the "sending" state stays on screen, so that it is seen (ms)
+const MIN_SENDING = 700;
 export const ALL_SECTIONS: Section[] = ["issues", "system", "disks", "filesystems", "storage", "gpus", "vaults", "jobs"];
 
 const STATUS_ICON: Record<Severity, string> = {
@@ -26,8 +28,11 @@ export class HostAgentCard extends LitElement {
   @state() private diskMenu?: string;
   @state() private ruleEditor?: { category: string; threshold: string };
   @state() private showRules = false;
+  // Actions sent and not acknowledged yet, by button entity_id
+  @state() private sending: string[] = [];
   private lastSeverity?: Severity;
   private confirmTimer?: number;
+  private sendTimers = new Set<number>();
 
   public static getConfigElement(): HTMLElement {
     return document.createElement("host-agent-card-editor");
@@ -47,6 +52,8 @@ export class HostAgentCard extends LitElement {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     window.clearTimeout(this.confirmTimer);
+    this.sendTimers.forEach((timer) => window.clearTimeout(timer));
+    this.sendTimers.clear();
   }
 
   public getCardSize(): number {
@@ -102,9 +109,61 @@ export class HostAgentCard extends LitElement {
     this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
   }
 
-  private async press(entity?: HassEntity, event?: Event): Promise<void> {
+  /** Tell the companion app to buzz; ignored everywhere else. */
+  private haptic(kind: "light" | "success" | "failure"): void {
+    this.dispatchEvent(new CustomEvent("haptic", { detail: kind, bubbles: true, composed: true }));
+  }
+
+  /** The action left the browser and has not been acknowledged yet. */
+  private busy(entity?: HassEntity): boolean {
+    return Boolean(entity && this.sending.includes(entity.entity_id));
+  }
+
+  /**
+   * Press a button of the integration, showing that something is happening.
+   *
+   * The round trip (Home Assistant, MQTT, agent) takes long enough for a click
+   * to feel ignored, so the icon is held in a "sending" state until the call
+   * comes back - which also rules out a second click on a reboot. The state is
+   * kept on screen for a short while even when the answer is immediate,
+   * otherwise it would just flicker.
+   */
+  private async press(
+    entity?: HassEntity,
+    event?: Event,
+    options: { toast?: string; errorKey?: StringKey } = {},
+  ): Promise<void> {
     event?.stopPropagation();
-    if (entity && this.hass) await this.hass.callService("button", "press", { entity_id: entity.entity_id });
+    if (!entity || !this.hass || this.busy(entity)) return;
+    const id = entity.entity_id;
+    const started = Date.now();
+    this.sending = [...this.sending, id];
+    this.haptic("light");
+    try {
+      await this.hass.callService("button", "press", { entity_id: id });
+      await this.held(started);
+      if (options.toast) this.notify(options.toast);
+    } catch (err) {
+      await this.held(started);
+      this.haptic("failure");
+      const error = err instanceof Error ? err.message : String((err as any)?.message ?? err);
+      this.notify(this.t(options.errorKey ?? "action_error", { error }));
+    } finally {
+      this.sending = this.sending.filter((pending) => pending !== id);
+    }
+  }
+
+  /** Keep the sending state visible for MIN_SENDING ms counted from the press. */
+  private held(started: number): Promise<void> {
+    const left = MIN_SENDING - (Date.now() - started);
+    if (left <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        this.sendTimers.delete(timer);
+        resolve();
+      }, left);
+      this.sendTimers.add(timer);
+    });
   }
 
   /** Ask for a second click on a risky action; the request lapses by itself. */
@@ -214,9 +273,9 @@ export class HostAgentCard extends LitElement {
           ${this.renderWake(model)} ${this.renderSuspend(model)} ${this.renderReboot(model)}
           ${model.refresh
             ? html`<button
-                class="icon-button"
+                class="icon-button ${this.busy(model.refresh) ? "sending" : ""}"
                 title=${this.t("refresh")}
-                ?disabled=${model.offline}
+                ?disabled=${model.offline || this.busy(model.refresh)}
                 @click=${(ev: Event) => this.press(model.refresh, ev)}
               >
                 <ha-icon icon="mdi:refresh"></ha-icon>
@@ -239,10 +298,10 @@ export class HostAgentCard extends LitElement {
   private renderWake(model: HostModel): TemplateResult | typeof nothing {
     if (!model.offline || !model.wake) return nothing;
     return html`<button
-      class="icon-button wake"
+      class="icon-button wake ${this.busy(model.wake) ? "sending" : ""}"
       title=${this.t("wake")}
-      ?disabled=${model.wake.state === "unavailable"}
-      @click=${(ev: Event) => this.press(model.wake, ev)}
+      ?disabled=${model.wake.state === "unavailable" || this.busy(model.wake)}
+      @click=${(ev: Event) => this.press(model.wake, ev, { toast: this.t("wake_sent") })}
     >
       <ha-icon icon="mdi:power"></ha-icon>
     </button>`;
@@ -255,7 +314,8 @@ export class HostAgentCard extends LitElement {
       return html`<span class="confirm">
         ${this.t("suspend_confirm")}
         <button
-          class="btn danger"
+          class="btn danger ${this.busy(model.suspend) ? "sending" : ""}"
+          ?disabled=${this.busy(model.suspend)}
           @click=${async (ev: Event) => {
             this.disarm();
             await this.press(model.suspend, ev);
@@ -286,7 +346,8 @@ export class HostAgentCard extends LitElement {
       return html`<span class="confirm">
         ${this.t("reboot_confirm")}
         <button
-          class="btn danger"
+          class="btn danger ${this.busy(model.reboot) ? "sending" : ""}"
+          ?disabled=${this.busy(model.reboot)}
           @click=${async (ev: Event) => {
             this.disarm();
             await this.press(model.reboot, ev);
@@ -476,14 +537,9 @@ export class HostAgentCard extends LitElement {
     `;
   }
 
-  /** Run a button of the integration; a refusal (backup running, helper outdated...) is shown as a notification. */
+  /** Run a package button; a refusal (backup running, helper outdated...) is shown as a notification. */
   private async runAction(entity: HassEntity | undefined, event?: Event): Promise<void> {
-    try {
-      await this.press(entity, event);
-    } catch (err) {
-      const error = err instanceof Error ? err.message : String((err as any)?.message ?? err);
-      this.notify(this.t("upgrade_error", { error }));
-    }
+    await this.press(entity, event, { errorKey: "upgrade_error" });
   }
 
   /** apt hosts: refresh the lists, upgrade (admins, after a confirmation) and follow the upgrade. */
@@ -509,9 +565,9 @@ export class HostAgentCard extends LitElement {
           : nothing}
       ${model.aptUpdate && admin
         ? html`<button
-            class="icon-button small"
+            class="icon-button small ${this.busy(model.aptUpdate) ? "sending" : ""}"
             title=${this.t("update_lists")}
-            ?disabled=${model.aptUpdate.state === "unavailable"}
+            ?disabled=${model.aptUpdate.state === "unavailable" || this.busy(model.aptUpdate)}
             @click=${(ev: Event) => this.runAction(model.aptUpdate, ev)}
           >
             <ha-icon icon="mdi:database-refresh"></ha-icon>
@@ -522,7 +578,8 @@ export class HostAgentCard extends LitElement {
           ? html`<span class="confirm">
               ${this.t("upgrade_confirm", { count: pending })}
               <button
-                class="btn danger"
+                class="btn danger ${this.busy(model.aptUpgrade) ? "sending" : ""}"
+                ?disabled=${this.busy(model.aptUpgrade)}
                 @click=${async (ev: Event) => {
                   this.disarm();
                   await this.runAction(model.aptUpgrade, ev);
@@ -677,15 +734,29 @@ export class HostAgentCard extends LitElement {
     const long = disk.metric("selftest_long", "button");
     const key = `${disk.objectId}:long`;
     const start = async (entity: HassEntity) => {
-      await this.press(entity);
+      await this.press(entity, undefined, { toast: this.t("selftest_started", { disk: disk.entity.attributes.friendly_name ?? disk.objectId }) });
       this.diskMenu = undefined;
       this.disarm();
     };
     return html`<div class="disk-menu">
-      ${short ? html`<button class="btn" @click=${() => start(short)}>${this.t("selftest_short")}</button>` : nothing}
+      ${short
+        ? html`<button
+            class="btn ${this.busy(short) ? "sending" : ""}"
+            ?disabled=${this.busy(short)}
+            @click=${() => start(short)}
+          >
+            ${this.t("selftest_short")}
+          </button>`
+        : nothing}
       ${long
         ? this.confirming === key
-          ? html`<button class="btn danger" @click=${() => start(long)}>${this.t("selftest_long_confirm")}</button>
+          ? html`<button
+                class="btn danger ${this.busy(long) ? "sending" : ""}"
+                ?disabled=${this.busy(long)}
+                @click=${() => start(long)}
+              >
+                ${this.t("selftest_long_confirm")}
+              </button>
               <button class="btn" @click=${() => this.disarm()}>${this.t("cancel")}</button>`
           : html`<button class="btn" @click=${() => this.arm(key)}>${this.t("selftest_long")}</button>`
         : nothing}
@@ -951,6 +1022,31 @@ export class HostAgentCard extends LitElement {
     .icon-button { padding: 4px; border-radius: 50%; color: var(--secondary-text-color); }
     .icon-button:hover { background: var(--secondary-background-color); }
     .icon-button[disabled] { opacity: 0.4; cursor: default; }
+    /* Click feedback: a ripple spreading from the icon, then the sending state
+       until Home Assistant answers (see press()). */
+    .icon-button, .btn { position: relative; overflow: hidden; }
+    .icon-button::after,
+    .btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(8);
+      background: radial-gradient(circle, currentColor 12%, transparent 12.5%) center no-repeat;
+      transition: transform 0.45s, opacity 0.6s;
+    }
+    .icon-button:active::after,
+    .btn:active::after { opacity: 0.3; transform: scale(0); transition: none; }
+    .icon-button[disabled]::after, .btn[disabled]::after { display: none; }
+    .sending { pointer-events: none; }
+    .sending ha-icon, .btn.sending { animation: sending 1s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .icon-button::after, .btn::after { transition: none; }
+      .sending ha-icon, .btn.sending { animation: none; opacity: 0.45; }
+    }
+    @keyframes sending { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
     .issues, .sub-issues { padding: 0 16px 8px; display: grid; gap: 4px; }
     .sub-issues { padding-left: 56px; }
     .issue {
