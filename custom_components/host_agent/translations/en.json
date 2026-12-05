@@ -364,6 +364,14 @@
         "threshold": "Show only above a threshold",
         "remove": "Remove the rule"
       }
+    },
+    "disk_attribute": {
+      "options": {
+        "5": "Reallocated sectors (5)",
+        "187": "Reported uncorrectable (187)",
+        "197": "Pending sectors (197)",
+        "198": "Offline uncorrectable (198)"
+      }
     }
   },
   "services": {
@@ -386,6 +394,28 @@
         "threshold": {
           "name": "Threshold",
           "description": "The warning is shown only when there are more occurrences than this over the window."
+        }
+      }
+    },
+    "set_disk_threshold": {
+      "name": "Set a disk attribute threshold",
+      "description": "Accept a number of weak sectors on one disk: the warning is raised only above this value. Leave the threshold empty to go back to the common setting (a warning from the first sector).",
+      "fields": {
+        "node_id": {
+          "name": "Node id",
+          "description": "Node id of the host (as in the entity ids of the agent)."
+        },
+        "disk": {
+          "name": "Disk",
+          "description": "Serial number of the disk, or its device path (/dev/sda)."
+        },
+        "attribute": {
+          "name": "Attribute",
+          "description": "Watched SMART attribute."
+        },
+        "threshold": {
+          "name": "Threshold",
+          "description": "The warning is raised only above this raw value. Empty removes the threshold of this disk."
         }
       }
     }

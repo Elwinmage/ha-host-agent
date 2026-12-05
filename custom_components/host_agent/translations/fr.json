@@ -364,6 +364,14 @@
         "threshold": "Afficher seulement au-delà d'un seuil",
         "remove": "Supprimer la règle"
       }
+    },
+    "disk_attribute": {
+      "options": {
+        "5": "Secteurs réalloués (5)",
+        "187": "Erreurs non corrigées (187)",
+        "197": "Secteurs en attente (197)",
+        "198": "Secteurs illisibles (198)"
+      }
     }
   },
   "services": {
@@ -386,6 +394,28 @@
         "threshold": {
           "name": "Seuil",
           "description": "L'avertissement n'est affiché que s'il y a plus d'occurrences que cette valeur sur la fenêtre."
+        }
+      }
+    },
+    "set_disk_threshold": {
+      "name": "Définir un seuil d'attribut disque",
+      "description": "Accepter un nombre de secteurs faibles sur un disque : l'avertissement n'est levé qu'au-delà de cette valeur. Laisser le seuil vide pour revenir au réglage commun (avertissement dès le premier secteur).",
+      "fields": {
+        "node_id": {
+          "name": "Identifiant du nœud",
+          "description": "Identifiant du nœud de l'hôte (celui des entités de l'agent)."
+        },
+        "disk": {
+          "name": "Disque",
+          "description": "Numéro de série du disque, ou son chemin (/dev/sda)."
+        },
+        "attribute": {
+          "name": "Attribut",
+          "description": "Attribut SMART surveillé."
+        },
+        "threshold": {
+          "name": "Seuil",
+          "description": "L'avertissement n'est levé qu'au-dessus de cette valeur brute. Vide retire le seuil de ce disque."
         }
       }
     }

@@ -27,9 +27,11 @@ from .bundle import BundleError, load_bundle
 from .const import (
     CONF_NODE_ID,
     DEFAULT_DISCOVERY_PREFIX,
+    DISK_ATTRIBUTE_IDS,
     DOMAIN,
     KERNEL_RULE_CATEGORIES,
     KERNEL_RULE_MODES,
+    SERVICE_SET_DISK_THRESHOLD,
     SERVICE_SET_KERNEL_RULE,
 )
 from .events import ProblemEvents
@@ -57,9 +59,18 @@ SET_KERNEL_RULE_SCHEMA = vol.Schema(
 )
 
 
-async def _async_set_kernel_rule(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Hide the warnings of a kernel message category on a host, or give them a threshold."""
-    node_id = call.data["node_id"]
+SET_DISK_THRESHOLD_SCHEMA = vol.Schema(
+    {
+        vol.Required("node_id"): cv.string,
+        vol.Required("disk"): cv.string,
+        # The card and the service selector send the id as a string
+        vol.Required("attribute"): vol.All(vol.Coerce(int), vol.In(DISK_ATTRIBUTE_IDS)),
+        vol.Optional("threshold"): cv.positive_int,
+    }
+)
+
+
+def _entry_for_node(hass: HomeAssistant, node_id: str) -> HostAgentConfigEntry:
     entry = next(
         (
             e
@@ -70,6 +81,20 @@ async def _async_set_kernel_rule(hass: HomeAssistant, call: ServiceCall) -> None
     )
     if entry is None:
         raise ServiceValidationError(f"No loaded Host Agent host with node id '{node_id}'")
+    return entry
+
+
+async def _async_set_disk_threshold(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Accept a number of weak sectors on one disk, instead of warning from the first one."""
+    entry = _entry_for_node(hass, call.data["node_id"])
+    await entry.runtime_data.async_set_disk_threshold(
+        call.data["disk"], call.data["attribute"], call.data.get("threshold")
+    )
+
+
+async def _async_set_kernel_rule(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Hide the warnings of a kernel message category on a host, or give them a threshold."""
+    entry = _entry_for_node(hass, call.data["node_id"])
     mode = call.data["mode"]
     rule: dict[str, object] | None
     if mode == "ignore":
@@ -89,8 +114,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def set_kernel_rule(call: ServiceCall) -> None:
         await _async_set_kernel_rule(hass, call)
 
+    async def set_disk_threshold(call: ServiceCall) -> None:
+        await _async_set_disk_threshold(hass, call)
+
     async_register_admin_service(
         hass, DOMAIN, SERVICE_SET_KERNEL_RULE, set_kernel_rule, SET_KERNEL_RULE_SCHEMA
+    )
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_SET_DISK_THRESHOLD, set_disk_threshold, SET_DISK_THRESHOLD_SCHEMA
     )
     if hass.http is None or "frontend" not in hass.config.components:
         return True

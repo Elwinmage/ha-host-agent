@@ -27,6 +27,8 @@ export class HostAgentCard extends LitElement {
   @state() private confirming?: string;
   @state() private diskMenu?: string;
   @state() private ruleEditor?: { category: string; threshold: string };
+  // Threshold being typed for a watched SMART attribute: "<disk key>:<attribute id>"
+  @state() private attrEditor?: { key: string; value: string };
   @state() private showRules = false;
   // Actions sent and not acknowledged yet, by button entity_id
   @state() private sending: string[] = [];
@@ -182,6 +184,71 @@ export class HostAgentCard extends LitElement {
     this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message }, bubbles: true, composed: true }));
   }
 
+  /**
+   * Accept a number of weak sectors on one disk (empty threshold: back to the common setting).
+   *
+   * Matching is on the serial number when the disk reports one, as device paths
+   * move around between boots.
+   */
+  private async setDiskThreshold(model: HostModel, disk: Subject, attribute: number, threshold?: number): Promise<void> {
+    if (!this.hass) return;
+    const name = disk.entity.attributes.serial || disk.entity.attributes.device;
+    if (!name) return;
+    try {
+      await this.hass.callService("host_agent", "set_disk_threshold", {
+        node_id: model.nodeId,
+        disk: name,
+        attribute: String(attribute),
+        ...(threshold !== undefined ? { threshold } : {}),
+      });
+      this.attrEditor = undefined;
+      this.haptic("light");
+    } catch (err) {
+      this.haptic("failure");
+      this.notify(this.t("threshold_error", { error: err instanceof Error ? err.message : String((err as any)?.message ?? err) }));
+    }
+  }
+
+  /** Watched SMART attributes of a disk, with the ceiling above which they warn. */
+  private renderThresholds(model: HostModel, disk: Subject): TemplateResult | typeof nothing {
+    const values = (disk.entity.attributes.watched_attributes ?? {}) as Record<string, number | null>;
+    const limits = (disk.entity.attributes.watched_limits ?? {}) as Record<string, { id: number; limit: number }>;
+    const rows = Object.entries(limits).filter(([name]) => Number(values[name]) > 0);
+    if (!rows.length || this.hass?.user?.is_admin === false) return nothing;
+    return html`<div class="thresholds">
+      ${rows.map(([name, { id, limit }]) => {
+        const key = `${disk.objectId}:${id}`;
+        const editing = this.attrEditor?.key === key;
+        const typed = editing ? this.attrEditor!.value.trim() : "";
+        const value = Number(typed);
+        const valid = typed === "" || (Number.isInteger(value) && value >= 0);
+        return html`<div class="threshold-row">
+          <span class="attr-name" title=${name}>${name}</span>
+          <span class="attr-value">${values[name]}</span>
+          ${editing
+            ? html`<input
+                  type="number"
+                  min="0"
+                  .value=${this.attrEditor!.value}
+                  @input=${(ev: Event) => (this.attrEditor = { key, value: (ev.target as HTMLInputElement).value })}
+                />
+                <button
+                  class="btn"
+                  ?disabled=${!valid}
+                  title=${this.t("threshold_apply")}
+                  @click=${() => this.setDiskThreshold(model, disk, id, typed === "" ? undefined : value)}
+                >
+                  <ha-icon icon="mdi:check"></ha-icon>
+                </button>
+                <button class="btn" @click=${() => (this.attrEditor = undefined)}>${this.t("cancel")}</button>`
+            : html`<button class="btn" @click=${() => (this.attrEditor = { key, value: String(limit) })}>
+                ${this.t("threshold_max", { max: limit })}
+              </button>`}
+        </div>`;
+      })}
+    </div>`;
+  }
+
   private async setRule(
     model: HostModel,
     category: string,
@@ -229,7 +296,7 @@ export class HostAgentCard extends LitElement {
         ${this.renderHeader(model, status)}
         ${this.shown("issues") ? this.renderIssues(model) : nothing}
         ${this.shown("system") && model.system ? this.renderSystem(model.system, model) : nothing}
-        ${this.shown("disks") && model.disks.length ? this.renderDisks(model.disks, model.offline) : nothing}
+        ${this.shown("disks") && model.disks.length ? this.renderDisks(model, model.disks, model.offline) : nothing}
         ${this.shown("filesystems") && model.filesystems.length ? this.renderFilesystems(model.filesystems) : nothing}
         ${this.shown("storage") && model.pools.length ? this.renderPools(model.pools) : nothing}
         ${this.shown("gpus") && model.gpus.length ? this.renderGpus(model.gpus) : nothing}
@@ -728,7 +795,7 @@ export class HostAgentCard extends LitElement {
     </button>`;
   }
 
-  private renderDiskMenu(disk: Subject): TemplateResult | typeof nothing {
+  private renderDiskMenu(model: HostModel, disk: Subject): TemplateResult | typeof nothing {
     if (this.diskMenu !== disk.objectId) return nothing;
     const short = disk.metric("selftest_short", "button");
     const long = disk.metric("selftest_long", "button");
@@ -760,10 +827,11 @@ export class HostAgentCard extends LitElement {
               <button class="btn" @click=${() => this.disarm()}>${this.t("cancel")}</button>`
           : html`<button class="btn" @click=${() => this.arm(key)}>${this.t("selftest_long")}</button>`
         : nothing}
+      ${this.renderThresholds(model, disk)}
     </div>`;
   }
 
-  private renderDisks(disks: Subject[], offline: boolean): TemplateResult {
+  private renderDisks(model: HostModel, disks: Subject[], offline: boolean): TemplateResult {
     return html`
       <div class="section">
         ${this.sectionTitle("disks", "mdi:harddisk")}
@@ -808,7 +876,7 @@ export class HostAgentCard extends LitElement {
               ${running ? html`<ha-icon class="spin" icon="mdi:progress-clock"></ha-icon>` : nothing}
               ${this.renderSelfTest(disk, offline)}
             </div>
-            ${this.renderDiskMenu(disk)} ${this.renderSubjectIssues(disk)}
+            ${this.renderDiskMenu(model, disk)} ${this.renderSubjectIssues(disk)}
           `;
         })}
       </div>
@@ -1047,6 +1115,11 @@ export class HostAgentCard extends LitElement {
       .sending ha-icon, .btn.sending { animation: none; opacity: 0.45; }
     }
     @keyframes sending { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+    .thresholds { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+    .threshold-row { display: flex; align-items: center; gap: 6px; font-size: 0.9em; }
+    .threshold-row input { width: 64px; }
+    .attr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary-text-color); }
+    .attr-value { font-variant-numeric: tabular-nums; font-weight: 500; }
     .issues, .sub-issues { padding: 0 16px 8px; display: grid; gap: 4px; }
     .sub-issues { padding-left: 56px; }
     .issue {

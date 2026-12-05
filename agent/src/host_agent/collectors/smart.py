@@ -367,6 +367,8 @@ def parse_smart(
 def _ata_checks(data: dict[str, Any], cfg: SmartConfig, report: DiskReport, add: Any) -> None:
     flagged_attr = False
     watched: dict[str, Any] = {}
+    limits_used: dict[str, dict[str, int]] = {}
+    limits = cfg.attribute_limits(report.key, report.device, report.serial)
     for attr in (data.get("ata_smart_attributes") or {}).get("table") or []:
         name = attr.get("name", f"attr_{attr.get('id')}")
         when_failed = attr.get("when_failed") or ""
@@ -377,13 +379,16 @@ def _ata_checks(data: dict[str, Any], cfg: SmartConfig, report: DiskReport, add:
             add("attr_failed_past", WARNING, name=name)
             flagged_attr = True
         attr_id = attr.get("id")
-        if attr_id in cfg.ata_attribute_thresholds:
+        if attr_id in limits:
             raw = (attr.get("raw") or {}).get("value")
             watched[name] = raw
-            limit = cfg.ata_attribute_thresholds[attr_id]
+            limit = limits[attr_id]
+            limits_used[name] = {"id": int(attr_id), "limit": limit}
             if isinstance(raw, int) and raw > limit:
                 add("attr_nonzero", WARNING, name=name, value=raw, max=limit)
     report.extra["watched_attributes"] = watched
+    # Name, id and ceiling of each watched attribute: the card offers to raise it
+    report.extra["watched_limits"] = limits_used
 
     exit_status = report.exit_status
     if not flagged_attr and exit_status & EXIT_PREFAIL_BELOW:

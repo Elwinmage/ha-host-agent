@@ -35,3 +35,35 @@ set_kernel_rule:
           min: 0
           max: 100000
           mode: box
+
+set_disk_threshold:
+  fields:
+    node_id:
+      required: true
+      example: bkup
+      selector:
+        text:
+    disk:
+      required: true
+      example: WD-WCC4N1234567
+      selector:
+        text:
+    attribute:
+      required: true
+      example: 5
+      selector:
+        select:
+          options:
+            - "5"
+            - "187"
+            - "197"
+            - "198"
+          translation_key: disk_attribute
+    threshold:
+      required: false
+      example: 8
+      selector:
+        number:
+          min: 0
+          max: 100000
+          mode: box

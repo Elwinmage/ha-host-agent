@@ -96,6 +96,34 @@ def test_ata_failures(smart_cfg, t_en):
     }
 
 
+def test_ata_attribute_threshold_per_disk(t_en):
+    """A few stable reallocated sectors can be accepted on one disk only."""
+    data = copy.deepcopy(load_fixture("ata_crucial_sat.json"))
+    _attr(data, 5)["raw"]["value"] = 8
+
+    report = parse_smart(data, "/dev/sda", SmartConfig(), t_en)
+    assert ("attr_nonzero", "warning") in codes(report)
+    assert report.extra["watched_limits"]["Reallocate_NAND_Blk_Cnt"] == {"id": 5, "limit": 0}
+
+    # by serial, as reported by smartctl
+    cfg = SmartConfig(device_attribute_thresholds={"ATA0000000001": {5: 8}})
+    report = parse_smart(data, "/dev/sda", cfg, t_en)
+    assert ("attr_nonzero", "warning") not in codes(report)
+    assert report.extra["watched_attributes"]["Reallocate_NAND_Blk_Cnt"] == 8
+    assert report.extra["watched_limits"]["Reallocate_NAND_Blk_Cnt"] == {"id": 5, "limit": 8}
+
+    # by device path or bare device name, for a disk without a serial
+    for name in ("/dev/sda", "sda", f"disk_{'ata0000000001'}"):
+        cfg = SmartConfig(device_attribute_thresholds={name: {5: 8}})
+        assert ("attr_nonzero", "warning") not in codes(parse_smart(data, "/dev/sda", cfg, t_en))
+
+    # another disk keeps the common threshold, and the ceiling still applies
+    cfg = SmartConfig(device_attribute_thresholds={"/dev/sdb": {5: 8}})
+    assert ("attr_nonzero", "warning") in codes(parse_smart(data, "/dev/sda", cfg, t_en))
+    cfg = SmartConfig(device_attribute_thresholds={"/dev/sda": {5: 4}})
+    assert ("attr_nonzero", "warning") in codes(parse_smart(data, "/dev/sda", cfg, t_en))
+
+
 def test_ata_selftest_never_ok(smart_cfg, t_en):
     data = copy.deepcopy(load_fixture("ata_crucial_sat.json"))
     table = data["ata_smart_self_test_log"]["standard"]["table"]

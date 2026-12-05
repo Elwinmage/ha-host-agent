@@ -548,6 +548,33 @@ class HostAgentRuntime:
             raise HomeAssistantError(f"{self.entry.title}: the agent refused the rule: {err}") from err
         self.hass.config_entries.async_update_entry(self.entry, options=options)
 
+    async def async_set_disk_threshold(self, disk: str, attribute: int, threshold: int | None) -> None:
+        """Raise (threshold) or drop (None) the ceiling of a watched SMART attribute on one disk."""
+        options = dict(self.entry.options)
+        collectors = copy.deepcopy(options.get(CONF_COLLECTORS) or {})
+        smart = collectors.setdefault("smart", {})
+        per_disk = dict(smart.get("device_attribute_thresholds") or {})
+        # The ids travel as strings through the options and the agent config
+        limits = {str(key): int(value) for key, value in (per_disk.get(disk) or {}).items()}
+        if threshold is None:
+            limits.pop(str(attribute), None)
+        else:
+            limits[str(attribute)] = threshold
+        if limits:
+            per_disk[disk] = limits
+        else:
+            per_disk.pop(disk, None)
+        if per_disk:
+            smart["device_attribute_thresholds"] = per_disk
+        else:
+            smart.pop("device_attribute_thresholds", None)
+        options[CONF_COLLECTORS] = collectors
+        try:
+            await self.async_configure(options)
+        except remote.RemoteError as err:
+            raise HomeAssistantError(f"{self.entry.title}: the agent refused the threshold: {err}") from err
+        self.hass.config_entries.async_update_entry(self.entry, options=options)
+
     async def async_uninstall(self, purge: bool = True) -> None:
         async with self.ssh() as ssh:
             await remote.uninstall(ssh, purge)

@@ -22,6 +22,7 @@ def test_example_config_is_valid(tmp_path, monkeypatch):
     assert cfg.language == "fr"
     assert cfg.mqtt.password == "s3cret"
     assert cfg.smart.ata_attribute_thresholds == {5: 0, 187: 0, 197: 0, 198: 0}
+    assert cfg.smart.device_attribute_thresholds == {}
     assert cfg.filesystem.required == []
     assert cfg.filesystem.thresholds_for("/").critical == 95
 
@@ -39,6 +40,14 @@ def test_defaults():
     assert cfg.smart.devices == []
 
 
+def test_device_attribute_thresholds():
+    """Per-disk ceilings, with the ids coming back as strings from the integration."""
+    cfg = parse_config({"collectors": {"smart": {"device_attribute_thresholds": {"ATA0001": {"5": "8"}, "sdb": {}}}}})
+    assert cfg.smart.device_attribute_thresholds == {"ATA0001": {5: 8}}
+    assert cfg.smart.attribute_limits("disk_ata0001", "/dev/sda", "ATA0001")[5] == 8
+    assert cfg.smart.attribute_limits("disk_other", "/dev/sdb", "OTHER")[5] == 0
+
+
 @pytest.mark.parametrize(
     "data, message",
     [
@@ -51,6 +60,10 @@ def test_defaults():
         ({"collectors": {"smart": {"selftest": {"window": "25:00-03:00"}}}}, "window"),
         ({"collectors": {"smart": {"selftest": {"window": "3h-5h"}}}}, "window"),
         ({"collectors": {"smart": {"selftest": {"progress_interval": -1}}}}, "progress_interval"),
+        ({"collectors": {"smart": {"device_attribute_thresholds": ["sda"]}}}, "device_attribute_thresholds"),
+        ({"collectors": {"smart": {"device_attribute_thresholds": {"sda": 5}}}}, "device_attribute_thresholds.sda"),
+        ({"collectors": {"smart": {"device_attribute_thresholds": {"sda": {"x": 1}}}}}, "device_attribute_thresholds.sda"),
+        ({"collectors": {"smart": {"device_attribute_thresholds": {"sda": {5: -1}}}}}, "must be positive"),
     ],
 )
 def test_invalid(data, message):

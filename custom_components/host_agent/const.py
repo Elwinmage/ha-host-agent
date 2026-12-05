@@ -71,9 +71,12 @@ WOL_PORT: Final = 9
 WAKE_FALLBACK_MAX: Final = 1440
 
 SERVICE_SET_KERNEL_RULE: Final = "set_kernel_rule"
+SERVICE_SET_DISK_THRESHOLD: Final = "set_disk_threshold"
 # Kernel message categories a rule can hide (the critical ones, filesystem and io, are protected)
 KERNEL_RULE_CATEGORIES: Final = ["nvme", "ata", "usb", "power", "custom"]
 KERNEL_RULE_MODES: Final = ["ignore", "threshold", "remove"]
+# ATA attributes the agent watches, and whose per-disk ceiling can be raised
+DISK_ATTRIBUTE_IDS: Final = [5, 187, 197, 198]
 
 ISSUE_HOST_KEY: Final = "host_key_changed"
 ISSUE_PROTOCOL: Final = "protocol_mismatch"

@@ -337,6 +337,57 @@ async def test_set_kernel_rule(hass: HomeAssistant, mqtt_mock, fake_remote) -> N
     assert "rules" not in entry.options["collectors"]["kernel"]
 
 
+async def test_set_disk_threshold(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
+    entry = await setup(hass)
+
+    async def call(**data):
+        await hass.services.async_call(DOMAIN, "set_disk_threshold", {"node_id": "bkup", **data}, blocking=True)
+
+    # a disk with a few stable reallocated sectors stops warning below the ceiling
+    await call(disk="WD-WCC4N1234567", attribute=5, threshold=8)
+    config = fake_remote.configure.await_args.args[1]
+    assert "device_attribute_thresholds:" in config and "WD-WCC4N1234567" in config
+    assert entry.options["collectors"]["smart"]["device_attribute_thresholds"] == {
+        "WD-WCC4N1234567": {"5": 8}
+    }
+
+    # the selector sends the attribute id as a string, and a disk can hold several
+    await call(disk="WD-WCC4N1234567", attribute="197", threshold=2)
+    await call(disk="/dev/sdb", attribute=5, threshold=1)
+    assert entry.options["collectors"]["smart"]["device_attribute_thresholds"] == {
+        "WD-WCC4N1234567": {"5": 8, "197": 2},
+        "/dev/sdb": {"5": 1},
+    }
+
+    # no threshold: back to the common setting, and no empty section left behind
+    await call(disk="WD-WCC4N1234567", attribute=5)
+    await call(disk="WD-WCC4N1234567", attribute=197)
+    assert entry.options["collectors"]["smart"]["device_attribute_thresholds"] == {"/dev/sdb": {"5": 1}}
+    await call(disk="/dev/sdb", attribute=5)
+    assert "device_attribute_thresholds" not in entry.options["collectors"]["smart"]
+
+
+async def test_set_disk_threshold_errors(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
+    await setup(hass)
+    with pytest.raises(ServiceValidationError, match="No loaded"):
+        await hass.services.async_call(
+            DOMAIN, "set_disk_threshold", {"node_id": "nope", "disk": "sda", "attribute": 5}, blocking=True
+        )
+    # only the attributes the agent watches
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(
+            DOMAIN, "set_disk_threshold", {"node_id": "bkup", "disk": "sda", "attribute": 9}, blocking=True
+        )
+    fake_remote.configure.side_effect = remote.RemoteError("invalid agent configuration")
+    with pytest.raises(HomeAssistantError, match="refused"):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_disk_threshold",
+            {"node_id": "bkup", "disk": "sda", "attribute": 5, "threshold": 2},
+            blocking=True,
+        )
+
+
 async def test_set_kernel_rule_errors(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
     entry = await setup(hass)
     with pytest.raises(ServiceValidationError, match="No loaded"):

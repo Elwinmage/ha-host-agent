@@ -158,9 +158,21 @@ class SmartConfig:
     temperature: Thresholds = field(default_factory=lambda: Thresholds(55, 65))
     selftest_max_age_hours: int = 168
     ata_attribute_thresholds: dict[int, int] = field(default_factory=lambda: {5: 0, 187: 0, 197: 0, 198: 0})
+    # Per-disk overrides of the above, keyed by serial, device path, device name or disk key:
+    # a disk with a few stable reallocated sectors can be given its own ceiling.
+    device_attribute_thresholds: dict[str, dict[int, int]] = field(default_factory=dict)
     nvme_wear: Thresholds = field(default_factory=lambda: Thresholds(90, 100))
     ignore_error_log: bool = False
     selftest: SelfTestSchedule = field(default_factory=SelfTestSchedule)
+
+    def attribute_limits(self, key: str, device: str, serial: str | None) -> dict[int, int]:
+        """Thresholds for one disk: the common ones, overridden by its own entries."""
+        limits = dict(self.ata_attribute_thresholds)
+        names = {key, device, device.rsplit("/", 1)[-1]} | ({serial} if serial else set())
+        for name, overrides in self.device_attribute_thresholds.items():
+            if name in names:
+                limits.update(overrides)
+        return limits
 
 
 @dataclass
@@ -459,6 +471,25 @@ def _parse_smart(data: Any) -> SmartConfig:
                 f"'{path}.ata_attribute_thresholds' must map attribute ids to integers"
             ) from err
 
+    per_device: dict[str, dict[int, int]] = {}
+    raw_devices_thr = section.get("device_attribute_thresholds")
+    if raw_devices_thr is not None:
+        if not isinstance(raw_devices_thr, dict):
+            raise ConfigError(f"'{path}.device_attribute_thresholds' must map disks to thresholds")
+        for disk, raw in raw_devices_thr.items():
+            if not isinstance(raw, dict):
+                raise ConfigError(f"'{path}.device_attribute_thresholds.{disk}' must map attribute ids to integers")
+            try:
+                limits = {int(k): int(v) for k, v in raw.items()}
+            except (TypeError, ValueError) as err:
+                raise ConfigError(
+                    f"'{path}.device_attribute_thresholds.{disk}' must map attribute ids to integers"
+                ) from err
+            if any(value < 0 for value in limits.values()):
+                raise ConfigError(f"'{path}.device_attribute_thresholds.{disk}': thresholds must be positive")
+            if limits:
+                per_device[str(disk)] = limits
+
     interval = _typed(section, "interval", int, d.interval, path)
     if interval < 60:
         raise ConfigError(f"'{path}.interval' must be at least 60 seconds")
@@ -474,6 +505,7 @@ def _parse_smart(data: Any) -> SmartConfig:
         temperature=_thresholds(section.get("temperature"), d.temperature, f"{path}.temperature"),
         selftest_max_age_hours=_typed(section, "selftest_max_age_hours", int, d.selftest_max_age_hours, path),
         ata_attribute_thresholds=ata_thr,
+        device_attribute_thresholds=per_device,
         nvme_wear=_thresholds(section.get("nvme_wear"), d.nvme_wear, f"{path}.nvme_wear"),
         ignore_error_log=_typed(section, "ignore_error_log", bool, d.ignore_error_log, path),
         selftest=_parse_selftest(section.get("selftest"), f"{path}.selftest"),
