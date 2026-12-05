@@ -42,7 +42,9 @@ def test_defaults():
 
 def test_device_attribute_thresholds():
     """Per-disk ceilings, with the ids coming back as strings from the integration."""
-    cfg = parse_config({"collectors": {"smart": {"device_attribute_thresholds": {"ATA0001": {"5": "8"}, "sdb": {}}}}})
+    cfg = parse_config(
+        {"collectors": {"smart": {"device_attribute_thresholds": {"ATA0001": {"5": "8"}, "sdb": {}}}}}
+    )
     assert cfg.smart.device_attribute_thresholds == {"ATA0001": {5: 8}}
     assert cfg.smart.attribute_limits("disk_ata0001", "/dev/sda", "ATA0001")[5] == 8
     assert cfg.smart.attribute_limits("disk_other", "/dev/sdb", "OTHER")[5] == 0
@@ -61,8 +63,14 @@ def test_device_attribute_thresholds():
         ({"collectors": {"smart": {"selftest": {"window": "3h-5h"}}}}, "window"),
         ({"collectors": {"smart": {"selftest": {"progress_interval": -1}}}}, "progress_interval"),
         ({"collectors": {"smart": {"device_attribute_thresholds": ["sda"]}}}, "device_attribute_thresholds"),
-        ({"collectors": {"smart": {"device_attribute_thresholds": {"sda": 5}}}}, "device_attribute_thresholds.sda"),
-        ({"collectors": {"smart": {"device_attribute_thresholds": {"sda": {"x": 1}}}}}, "device_attribute_thresholds.sda"),
+        (
+            {"collectors": {"smart": {"device_attribute_thresholds": {"sda": 5}}}},
+            "device_attribute_thresholds.sda",
+        ),
+        (
+            {"collectors": {"smart": {"device_attribute_thresholds": {"sda": {"x": 1}}}}},
+            "device_attribute_thresholds.sda",
+        ),
         ({"collectors": {"smart": {"device_attribute_thresholds": {"sda": {5: -1}}}}}, "must be positive"),
     ],
 )

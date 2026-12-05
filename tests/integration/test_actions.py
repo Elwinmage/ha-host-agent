@@ -341,7 +341,9 @@ async def test_set_disk_threshold(hass: HomeAssistant, mqtt_mock, fake_remote) -
     entry = await setup(hass)
 
     async def call(**data):
-        await hass.services.async_call(DOMAIN, "set_disk_threshold", {"node_id": "bkup", **data}, blocking=True)
+        await hass.services.async_call(
+            DOMAIN, "set_disk_threshold", {"node_id": "bkup", **data}, blocking=True
+        )
 
     # a disk with a few stable reallocated sectors stops warning below the ceiling
     await call(disk="WD-WCC4N1234567", attribute=5, threshold=8)

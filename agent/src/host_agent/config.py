@@ -478,7 +478,9 @@ def _parse_smart(data: Any) -> SmartConfig:
             raise ConfigError(f"'{path}.device_attribute_thresholds' must map disks to thresholds")
         for disk, raw in raw_devices_thr.items():
             if not isinstance(raw, dict):
-                raise ConfigError(f"'{path}.device_attribute_thresholds.{disk}' must map attribute ids to integers")
+                raise ConfigError(
+                    f"'{path}.device_attribute_thresholds.{disk}' must map attribute ids to integers"
+                )
             try:
                 limits = {int(k): int(v) for k, v in raw.items()}
             except (TypeError, ValueError) as err:
