@@ -49,6 +49,8 @@ export interface HostAgentCardConfig {
   show_restart?: boolean;
   // Suspend button (created by the integration on Wake-on-LAN hosts); default true
   show_suspend?: boolean;
+  // Power off button (created by the integration on Wake-on-LAN hosts when chosen); default true
+  show_poweroff?: boolean;
 }
 
 export type Severity = "ok" | "warning" | "critical" | "unknown";

@@ -29,6 +29,7 @@ export interface HostModel {
   // Created by the integration, opt-in per host (found through their node_id/action attributes)
   reboot?: HassEntity;
   suspend?: HassEntity;
+  poweroff?: HassEntity;
   wake?: HassEntity;
   // Package updates (apt hosts): the lists refresh is always created, the upgrade is opt-in
   aptUpdate?: HassEntity;
@@ -131,6 +132,7 @@ export function buildModel(hass: HomeAssistant, config: HostAgentCardConfig): Ho
     refresh: find("button", `${nodeId}_refresh`),
     reboot: action("reboot"),
     suspend: action("suspend"),
+    poweroff: action("poweroff"),
     wake: action("wake"),
     aptUpdate: action("apt_update"),
     aptUpgrade: action("apt_upgrade"),

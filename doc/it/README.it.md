@@ -145,6 +145,7 @@ default_state: expanded     # expanded | collapsed al caricamento (la freccia co
 auto_expand_critical: false # aprire automaticamente quando compare un problema critico
 show_restart: true          # pulsante di riavvio (richiede l'opzione di riavvio dell'integrazione)
 show_suspend: true          # pulsante di sospensione (creato con il Wake-on-LAN)
+show_poweroff: true         # pulsante di spegnimento (se scelto nelle opzioni dell'host)
 ```
 
 - vista compressa: intestazione colorata (verde / arancione / rosso) e soltanto gli allarmi;
@@ -168,6 +169,11 @@ show_suspend: true          # pulsante di sospensione (creato con il Wake-on-LAN
   L'avviso di host offline resta silenziato per tutto il tempo in cui l'host dorme, e il pulsante
   Wake-on-LAN lo risveglia. Gli host installati prima di questa versione devono essere
   riautenticati una volta per ricevere l'helper aggiornato;
+- modalità di spegnimento (opzioni Generale, host con Wake-on-LAN): nessuna, sospensione,
+  spegnimento o entrambe; ogni modalità scelta crea il proprio pulsante. Il pulsante di spegnimento
+  (conferma) esegue `host-agent-admin poweroff` (`systemctl poweroff`), con gli stessi rifiuti, lo
+  stesso avviso offline silenziato e la stessa sveglia di riserva della sospensione. La riaccensione
+  richiede il Wake-on-LAN da S5 nel firmware;
 - dischi: icona dell'autotest che porta ai pulsanti di test breve / lungo (il test lungo chiede
   conferma);
 - avvisi del kernel (utenti amministratori): ignorare una categoria o impostare una soglia per host a partire dal

@@ -255,6 +255,31 @@ def test_suspend_refused_when_the_host_cannot_sleep(env):
     assert "cannot suspend" in res.stderr
 
 
+def test_poweroff_returns_before_the_host_goes_down(suspendable):
+    import time
+
+    res = helper(suspendable, "poweroff")
+    assert res.returncode == 0, res.stderr
+    assert "POWERING_OFF" in res.stdout
+    log = suspendable["root"] / "fake-systemctl" / "log"
+    assert not log.exists() or "poweroff" not in log.read_text()
+    for _ in range(80):
+        if log.exists() and "poweroff" in log.read_text():
+            break
+        time.sleep(0.1)
+    assert "poweroff" in log.read_text()
+
+
+def test_poweroff_refused_during_a_backup(suspendable):
+    pgrep = suspendable["tmp"] / "pgrep-dirvish"
+    pgrep.write_text("#!/bin/bash\necho 4242\n")
+    pgrep.chmod(0o755)
+    suspendable["env"]["HOST_AGENT_PGREP"] = str(pgrep)
+    res = helper(suspendable, "poweroff")
+    assert res.returncode == 75
+    assert "backup is running" in res.stderr
+
+
 FAKE_RTCWAKE = """#!/bin/bash
 echo "$*" >> "${HOST_AGENT_ROOT}/rtcwake.log"
 """

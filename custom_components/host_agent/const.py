@@ -44,6 +44,13 @@ CONF_WAKE_ON_LAN: Final = "wake_on_lan"
 CONF_ALLOW_UPGRADE: Final = "allow_upgrade"
 CONF_WOL_BROADCAST: Final = "wol_broadcast"
 CONF_WAKE_FALLBACK: Final = "wake_fallback"
+# How the host can be put to sleep from Home Assistant (Wake-on-LAN hosts only): none, one or both
+CONF_SHUTDOWN_MODES: Final = "shutdown_modes"
+SHUTDOWN_SUSPEND: Final = "suspend"
+SHUTDOWN_POWEROFF: Final = "poweroff"
+SHUTDOWN_MODES: Final = [SHUTDOWN_SUSPEND, SHUTDOWN_POWEROFF]
+# Entries created before the choice existed had the suspend button with Wake-on-LAN
+DEFAULT_SHUTDOWN_MODES: Final = [SHUTDOWN_SUSPEND]
 
 LANGUAGES: Final = ["fr", "en"]
 
@@ -67,7 +74,7 @@ EVENT_UPGRADE: Final = "host_agent_upgrade"
 DEFAULT_WOL_BROADCAST: Final = "255.255.255.255"
 WOL_PORT: Final = 9
 # Fallback wake up: longest delay (minutes) the hardware clock may be armed for when the
-# host is suspended from Home Assistant, so a failing Wake-on-LAN never locks the host away
+# host is suspended or powered off from Home Assistant, so a failing Wake-on-LAN never locks the host away
 WAKE_FALLBACK_MAX: Final = 1440
 
 SERVICE_SET_KERNEL_RULE: Final = "set_kernel_rule"

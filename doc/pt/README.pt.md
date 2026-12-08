@@ -145,6 +145,7 @@ default_state: expanded     # expanded | collapsed ao carregar (a seta alterna, 
 auto_expand_critical: false # expandir automaticamente quando surge um problema crítico
 show_restart: true          # botão de reinício (requer a opção de reinício da integração)
 show_suspend: true          # botão de suspensão (criado com o Wake-on-LAN)
+show_poweroff: true         # botão de desligar (se escolhido nas opções da máquina)
 ```
 
 - vista recolhida: cabeçalho colorido (verde / laranja / vermelho) e apenas os alarmes;
@@ -168,6 +169,11 @@ show_suspend: true          # botão de suspensão (criado com o Wake-on-LAN)
   alerta de offline permanece silenciado durante todo o tempo em que a máquina dorme, e o botão
   Wake-on-LAN acorda-a. As máquinas instaladas antes desta versão devem ser reautenticadas uma
   vez para receber o auxiliar atualizado;
+- modos de desligamento (opções Geral, máquinas com Wake-on-LAN): nenhum, suspensão, desligar ou
+  ambos; cada modo escolhido cria o seu próprio botão. O botão de desligar (confirmação) executa
+  `host-agent-admin poweroff` (`systemctl poweroff`), com as mesmas recusas, o mesmo alerta offline
+  silenciado e o mesmo alarme de despertar de reserva da suspensão. Voltar a ligar exige
+  Wake-on-LAN a partir de S5 no firmware;
 - discos: ícone de autoteste que leva aos botões de teste curto / longo (o teste longo pede
   confirmação);
 - avisos do kernel (utilizadores administradores): ignorar uma categoria ou definir um limiar por máquina a partir do

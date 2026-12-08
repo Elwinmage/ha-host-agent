@@ -23,7 +23,7 @@ export class HostAgentCard extends LitElement {
   @state() private config?: HostAgentCardConfig;
   // Ephemeral: back to the configured default when the card is reloaded
   @state() private expanded = true;
-  // Pending confirmation ("reboot", "suspend", "<disk>:long") and open panels
+  // Pending confirmation ("reboot", "suspend", "poweroff", "<disk>:long") and open panels
   @state() private confirming?: string;
   @state() private diskMenu?: string;
   @state() private ruleEditor?: { category: string; threshold: string };
@@ -337,7 +337,8 @@ export class HostAgentCard extends LitElement {
           </div>
         </div>
         <div class="actions">
-          ${this.renderWake(model)} ${this.renderSuspend(model)} ${this.renderReboot(model)}
+          ${this.renderWake(model)} ${this.renderSleep(model, "suspend")} ${this.renderSleep(model, "poweroff")}
+          ${this.renderReboot(model)}
           ${model.refresh
             ? html`<button
                 class="icon-button ${this.busy(model.refresh) ? "sending" : ""}"
@@ -374,18 +375,24 @@ export class HostAgentCard extends LitElement {
     </button>`;
   }
 
-  /** Suspend the host, after a confirmation; only on Wake-on-LAN hosts, so it can come back. */
-  private renderSuspend(model: HostModel): TemplateResult | typeof nothing {
-    if (model.offline || !model.suspend || this.config?.show_suspend === false) return nothing;
-    if (this.confirming === "suspend") {
+  /**
+   * Suspend or power off the host, after a confirmation; only on Wake-on-LAN hosts, so it can
+   * come back. Each button exists only when chosen in the host options; hidden by
+   * `show_suspend: false` / `show_poweroff: false`.
+   */
+  private renderSleep(model: HostModel, kind: "suspend" | "poweroff"): TemplateResult | typeof nothing {
+    const entity = model[kind];
+    const shown = kind === "suspend" ? this.config?.show_suspend : this.config?.show_poweroff;
+    if (model.offline || !entity || shown === false) return nothing;
+    if (this.confirming === kind) {
       return html`<span class="confirm">
-        ${this.t("suspend_confirm")}
+        ${this.t(kind === "suspend" ? "suspend_confirm" : "poweroff_confirm")}
         <button
-          class="btn danger ${this.busy(model.suspend) ? "sending" : ""}"
-          ?disabled=${this.busy(model.suspend)}
+          class="btn danger ${this.busy(entity) ? "sending" : ""}"
+          ?disabled=${this.busy(entity)}
           @click=${async (ev: Event) => {
             this.disarm();
-            await this.press(model.suspend, ev);
+            await this.press(entity, ev);
           }}
         >
           ${this.t("confirm")}
@@ -395,14 +402,14 @@ export class HostAgentCard extends LitElement {
     }
     return html`<button
       class="icon-button"
-      title=${this.t("suspend")}
-      ?disabled=${model.suspend.state === "unavailable"}
+      title=${this.t(kind)}
+      ?disabled=${entity.state === "unavailable"}
       @click=${(ev: Event) => {
         ev.stopPropagation();
-        this.arm("suspend");
+        this.arm(kind);
       }}
     >
-      <ha-icon icon="mdi:sleep"></ha-icon>
+      <ha-icon icon=${kind === "suspend" ? "mdi:sleep" : "mdi:power-standby"}></ha-icon>
     </button>`;
   }
 

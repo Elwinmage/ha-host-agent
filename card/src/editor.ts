@@ -24,6 +24,7 @@ export class HostAgentCardEditor extends LitElement {
       { name: "auto_expand_critical", selector: { boolean: {} } },
       { name: "show_restart", selector: { boolean: {} } },
       { name: "show_suspend", selector: { boolean: {} } },
+      { name: "show_poweroff", selector: { boolean: {} } },
       { name: "days", selector: { number: { min: 3, max: 60, mode: "box" } } },
       { name: "show", selector: { select: { multiple: true, mode: "list", options } } },
       { name: "node_id", selector: { text: {} } },
@@ -51,6 +52,7 @@ export class HostAgentCardEditor extends LitElement {
         auto_expand_critical: false,
         show_restart: true,
         show_suspend: true,
+        show_poweroff: true,
         ...this.config,
       }}
       .schema=${this.schema()}

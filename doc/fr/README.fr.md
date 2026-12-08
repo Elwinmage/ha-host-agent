@@ -109,7 +109,7 @@ l'option est activée). Une mise à jour :
 
 | Menu | Réglages |
 |---|---|
-| Général | langue, mises à jour automatiques de l'agent, *bouton de redémarrage* (à activer), *Wake-on-LAN* quand l'hôte est hors ligne, avec un *bouton de mise en veille* (à activer, adresse de diffusion optionnelle ; pas proposé pour un Raspberry Pi), *bouton de mise à niveau des paquets* (à activer, hôtes apt) |
+| Général | langue, mises à jour automatiques de l'agent, *bouton de redémarrage* (à activer), *Wake-on-LAN* quand l'hôte est hors ligne, avec des boutons de *mise en veille* et/ou d'*extinction* (à activer : aucun, l'un ou les deux ; adresse de diffusion et délai de réveil de secours optionnels ; pas proposé pour un Raspberry Pi), *bouton de mise à niveau des paquets* (à activer, hôtes apt) |
 | Disques | intervalle de lecture SMART, seuils de température, planification des auto-tests (court / long / plage horaire / avancement), disques ignorés |
 | Systèmes de fichiers | points de montage qui doivent être montés, points de montage à surveiller, seuils d'espace utilisé |
 | Sauvegardes dirvish | banques (par défaut : `master.conf`), coffres ignorés, âge maximal, longueur de la frise, traitement du code 24 de rsync |
@@ -142,6 +142,7 @@ default_state: expanded     # expanded | collapsed au chargement (le chevron bas
 auto_expand_critical: false # déplier automatiquement quand un problème critique apparaît
 show_restart: true          # bouton de redémarrage (demande l'option de redémarrage de l'intégration)
 show_suspend: true          # bouton de mise en veille (créé avec le Wake-on-LAN)
+show_poweroff: true         # bouton d'extinction (s'il est choisi dans les options de l'hôte)
 ```
 
 - vue repliée : en-tête coloré (vert / orange / rouge) et seulement les alarmes ;
@@ -165,6 +166,14 @@ show_suspend: true          # bouton de mise en veille (créé avec le Wake-on-L
   L'alerte hors ligne reste en sourdine aussi longtemps que l'hôte dort, et le bouton Wake-on-LAN
   le réveille. Les hôtes installés avant cette version doivent être réauthentifiés une fois pour
   recevoir l'outil d'aide à jour ;
+- modes de mise hors tension (options Général, hôtes Wake-on-LAN) : aucun, mise en veille, extinction
+  ou les deux ; chaque mode choisi crée son propre bouton. Le bouton d'extinction (confirmation) lance
+  `host-agent-admin poweroff` (`systemctl poweroff`), avec les mêmes refus, la même mise en sourdine
+  de l'alerte hors ligne et la même alarme de réveil de secours que la mise en veille. Le retour
+  demande que le firmware autorise le Wake-on-LAN depuis S5 (et, pour l'alarme de secours, le réveil
+  par l'horloge depuis l'état éteint). Les hôtes configurés avant ce choix gardent seulement le bouton
+  de mise en veille ; les hôtes installés avant cette version doivent être réauthentifiés une fois
+  pour recevoir l'outil d'aide à jour ;
 - disques : icône d'auto-test menant aux boutons de test court / long (le test long demande
   une confirmation) ;
 - avertissements du noyau (administrateurs) : ignorer une catégorie ou fixer un seuil par hôte depuis le

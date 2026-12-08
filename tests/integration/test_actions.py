@@ -1,4 +1,4 @@
-"""Host actions (reboot, suspend, Wake-on-LAN, package updates) and kernel rules set from the card."""
+"""Host actions (reboot, suspend, power off, Wake-on-LAN, package updates) and kernel rules set from the card."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ pytestmark = pytest.mark.parametrize("expected_lingering_timers", [True])
 
 REBOOT = "button.serveur_de_sauvegarde_reboot_host"
 SUSPEND = "button.serveur_de_sauvegarde_suspend_host"
+POWEROFF = "button.serveur_de_sauvegarde_power_off_host"
 WAKE = "button.serveur_de_sauvegarde_wake_host"
 UPDATE_LISTS = "button.serveur_de_sauvegarde_update_package_lists"
 UPGRADE = "button.serveur_de_sauvegarde_upgrade_packages"
@@ -219,6 +220,103 @@ async def test_suspend_refused_while_packages_are_upgrading(
     with pytest.raises(HomeAssistantError, match="upgrade is running"):
         await hass.services.async_call("button", "press", {"entity_id": SUSPEND}, blocking=True)
     fake_remote.suspend.assert_not_awaited()
+
+
+# --------------------------------------------------------------------------- #
+# Shutdown modes chosen per host: none, suspend, power off or both
+# --------------------------------------------------------------------------- #
+
+
+async def test_hosts_set_up_before_the_choice_keep_the_suspend_only(
+    hass: HomeAssistant, mqtt_mock, fake_remote
+) -> None:
+    await setup(hass, {"wake_on_lan": True})
+    assert hass.states.get(SUSPEND) is not None
+    assert hass.states.get(POWEROFF) is None
+
+
+async def test_no_shutdown_mode_keeps_the_wake_button_only(
+    hass: HomeAssistant, mqtt_mock, fake_remote
+) -> None:
+    await setup(hass, {"wake_on_lan": True, "shutdown_modes": []})
+    assert hass.states.get(WAKE) is not None
+    assert hass.states.get(SUSPEND) is None and hass.states.get(POWEROFF) is None
+
+
+async def test_both_shutdown_modes(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
+    await setup(hass, {"wake_on_lan": True, "shutdown_modes": ["poweroff", "suspend"]})
+    assert hass.states.get(SUSPEND) is not None and hass.states.get(POWEROFF) is not None
+
+
+async def test_power_off_needs_wake_on_lan(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
+    await setup(hass, {"shutdown_modes": ["poweroff"]})
+    assert hass.states.get(POWEROFF) is None
+
+
+async def test_power_off_asks_the_helper_and_plans_a_long_outage(
+    hass: HomeAssistant, mqtt_mock, fake_remote
+) -> None:
+    # unknown values (hand-edited options) are ignored
+    entry = await setup(hass, {"wake_on_lan": True, "shutdown_modes": ["poweroff", "hibernate"]})
+    assert hass.states.get(SUSPEND) is None
+    online(hass)
+    await hass.async_block_till_done()
+    state = hass.states.get(POWEROFF)
+    assert state.state != "unavailable"
+    assert state.attributes["node_id"] == "bkup" and state.attributes["action"] == "poweroff"
+    assert state.attributes["wake_fallback"] == 0
+    runtime = entry.runtime_data
+
+    await hass.services.async_call("button", "press", {"entity_id": POWEROFF}, blocking=True)
+    fake_remote.poweroff.assert_awaited_once()
+    fake_remote.suspend.assert_not_awaited()
+    fake_remote.arm_wake_alarm.assert_not_awaited()
+    assert runtime.suspend_planned and runtime.outage_planned
+
+    online(hass, False)
+    await hass.async_block_till_done()
+    assert hass.states.get(POWEROFF).state == "unavailable"
+    with patch("custom_components.host_agent.runtime.time.monotonic", return_value=1e9):
+        assert runtime.outage_planned
+
+
+async def test_power_off_arms_the_fallback_alarm_first(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
+    await setup(hass, {"wake_on_lan": True, "shutdown_modes": ["poweroff"], "wake_fallback": 30})
+    online(hass)
+    await hass.async_block_till_done()
+    fake_remote.poweroff.side_effect = remote.RemoteError("a dirvish backup is running, power off refused")
+    with pytest.raises(HomeAssistantError, match="backup is running"):
+        await hass.services.async_call("button", "press", {"entity_id": POWEROFF}, blocking=True)
+    # armed before, disarmed after the refusal
+    assert [call.args[1] for call in fake_remote.arm_wake_alarm.await_args_list] == [30, 0]
+
+
+async def test_a_mode_not_chosen_is_refused(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
+    entry = await setup(hass, {"wake_on_lan": True, "shutdown_modes": ["suspend"]})
+    with pytest.raises(HomeAssistantError, match="poweroff is not allowed"):
+        await entry.runtime_data.async_poweroff()
+    fake_remote.poweroff.assert_not_awaited()
+
+
+async def test_shutdown_modes_in_the_options_flow(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
+    entry = await setup(hass, {"wake_on_lan": True})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "general"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "auto_update": False,
+            "language": "fr",
+            "allow_reboot": False,
+            "allow_upgrade": False,
+            "wake_on_lan": True,
+            "shutdown_modes": ["poweroff"],
+        },
+    )
+    assert result["type"] == "create_entry"
+    assert entry.options["shutdown_modes"] == ["poweroff"]
+    await hass.async_block_till_done()
+    assert hass.states.get(POWEROFF) is not None and hass.states.get(SUSPEND) is None
 
 
 async def test_event_carries_the_planned_flag(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:

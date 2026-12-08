@@ -145,6 +145,7 @@ default_state: expanded     # expanded | collapsed beim Laden (der Pfeil schalte
 auto_expand_critical: false # automatisch aufklappen, wenn ein kritisches Problem auftritt
 show_restart: true          # Neustart-Schaltfläche (braucht die Neustart-Option der Integration)
 show_suspend: true          # Schaltfläche für den Ruhezustand (wird mit Wake-on-LAN erstellt)
+show_poweroff: true         # Schaltfläche zum Ausschalten (wenn in den Host-Optionen gewählt)
 ```
 
 - eingeklappte Ansicht: farbige Kopfzeile (grün / orange / rot) und nur die Alarme;
@@ -168,6 +169,11 @@ show_suspend: true          # Schaltfläche für den Ruhezustand (wird mit Wake-
   Die Offline-Warnung bleibt stummgeschaltet, solange der Host schläft, und die Wake-on-LAN-
   Schaltfläche weckt ihn. Hosts, die vor dieser Version installiert wurden, müssen einmal neu
   authentifiziert werden, um das aktualisierte Hilfsprogramm zu erhalten;
+- Abschaltmodi (Optionen „Allgemein“, Wake-on-LAN-Hosts): keiner, Ruhezustand, Ausschalten oder
+  beides; jeder gewählte Modus erstellt seine eigene Schaltfläche. Die Schaltfläche zum Ausschalten
+  (Bestätigung) führt `host-agent-admin poweroff` aus (`systemctl poweroff`), mit denselben
+  Ablehnungen, demselben stummgeschalteten Offline-Alarm und demselben Notfall-Weckalarm wie der
+  Ruhezustand. Das Wiedereinschalten erfordert Wake-on-LAN aus S5 in der Firmware;
 - Festplatten: Selbsttest-Symbol, das zu den Schaltflächen für den kurzen / langen Test führt (der lange Test fragt
   nach einer Bestätigung);
 - Kernel-Warnungen (Administratoren): eine Kategorie ignorieren oder je Host eine Schwelle setzen, direkt am

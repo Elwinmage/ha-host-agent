@@ -109,7 +109,7 @@ option is enabled). An update:
 
 | Menu | Settings |
 |---|---|
-| General | language, automatic agent updates, *reboot button* (opt-in), *Wake-on-LAN* when offline, with a *suspend button* (opt-in, optional broadcast address and fallback wake up delay; not offered for Raspberry Pi), *package upgrade button* (opt-in, apt hosts) |
+| General | language, automatic agent updates, *reboot button* (opt-in), *Wake-on-LAN* when offline, with *suspend* and/or *power off* buttons (opt-in: none, one or both; optional broadcast address and fallback wake up delay; not offered for Raspberry Pi), *package upgrade button* (opt-in, apt hosts) |
 | Disks | SMART reading interval, temperature thresholds, self-test schedule (short / long / time window / progress), ignored disks |
 | Filesystems | mountpoints that must be mounted, mountpoints to watch, used space thresholds |
 | dirvish backups | banks (default: `master.conf`), ignored vaults, maximum age, timeline length, rsync 24 handling |
@@ -142,6 +142,7 @@ default_state: expanded     # expanded | collapsed at load (the chevron toggles,
 auto_expand_critical: false # unfold automatically when a critical issue appears
 show_restart: true          # reboot button (needs the integration's reboot option)
 show_suspend: true          # suspend button (created with Wake-on-LAN)
+show_poweroff: true         # power off button (when chosen in the host options)
 ```
 
 - collapsed view: coloured header (green / orange / red) and only the alarms;
@@ -172,6 +173,13 @@ show_suspend: true          # suspend button (created with Wake-on-LAN)
   of staying unreachable until someone walks up to it. The alarm is disarmed as soon as
   the agent reports again, and the suspend is refused outright when it cannot be armed
   (no `rtcwake`, i.e. no `util-linux`), rather than sleeping without the safety net;
+- shutdown modes (General options, Wake-on-LAN hosts): none, suspend, power off or both; each
+  mode chosen creates its own button. The power off button (confirmation) runs
+  `host-agent-admin poweroff` (`systemctl poweroff`), with the same refusals, muted offline alert
+  and fallback wake up alarm as the suspend. Coming back needs Wake-on-LAN from S5 in the firmware
+  (and, for the fallback alarm, an RTC wake up allowed from the power off state). Hosts set up
+  before this choice existed keep the suspend button only; hosts installed before this version
+  must be re-authenticated once to get the updated helper;
 - disks: self-test icon linking to the short / long test buttons (long test asks for
   confirmation);
 - kernel warnings (admin users): ignore a category or set a threshold per host from the

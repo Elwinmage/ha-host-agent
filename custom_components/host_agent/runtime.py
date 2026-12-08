@@ -38,9 +38,11 @@ from .const import (
     CONF_MQTT_PASSWORD,
     CONF_NODE_ID,
     CONF_PRIVATE_KEY,
+    CONF_SHUTDOWN_MODES,
     CONF_WAKE_FALLBACK,
     CONF_WOL_BROADCAST,
     DEFAULT_BASE_TOPIC,
+    DEFAULT_SHUTDOWN_MODES,
     DEFAULT_WOL_BROADCAST,
     DOMAIN,
     EVENT_UPGRADE,
@@ -50,6 +52,9 @@ from .const import (
     PROTOCOL_VERSION,
     REBOOT_GRACE,
     REBOOT_RETURN_GRACE,
+    SHUTDOWN_MODES,
+    SHUTDOWN_POWEROFF,
+    SHUTDOWN_SUSPEND,
     UPGRADE_MAX_SECONDS,
     UPGRADE_POLL,
     UPGRADE_RECOVER_DELAY,
@@ -63,6 +68,14 @@ _LOGGER = logging.getLogger(__name__)
 def wake_supported(data: dict[str, Any]) -> bool:
     """Wake-on-LAN needs the MAC address; a Raspberry Pi cannot be woken up this way."""
     return bool(data.get(CONF_MAC)) and "raspberry pi" not in str(data.get(CONF_MODEL) or "").lower()
+
+
+def shutdown_modes(options: dict[str, Any]) -> list[str]:
+    """Ways the host may be put down from Home Assistant (none, suspend, power off or both)."""
+    modes = options.get(CONF_SHUTDOWN_MODES)
+    if modes is None:
+        return list(DEFAULT_SHUTDOWN_MODES)
+    return [mode for mode in SHUTDOWN_MODES if mode in modes]
 
 
 def is_newer(candidate: str, installed: str | None) -> bool:
@@ -97,8 +110,8 @@ class HostAgentRuntime:
         self._auto_timer: CALLBACK_TYPE | None = None
         # monotonic time until which a reboot asked from Home Assistant counts as planned
         self._reboot_deadline: float | None = None
-        # A suspend asked from Home Assistant has no deadline: the host sleeps until it is
-        # woken up. The flag lapses shortly after it reports again.
+        # A suspend or power off asked from Home Assistant has no deadline: the host stays
+        # down until it is woken up. The flag lapses shortly after it reports again.
         self._suspended = False
         self._suspend_lapse: float | None = None
         # A fallback hardware clock alarm is armed: disarm it once the host reports again
@@ -135,14 +148,14 @@ class HostAgentRuntime:
 
     @property
     def suspend_planned(self) -> bool:
-        """A suspend was requested from Home Assistant: the host sleeps until it is woken."""
+        """A suspend or power off was requested from Home Assistant: down until it is woken."""
         if not self._suspended:
             return False
         return self._suspend_lapse is None or time.monotonic() < self._suspend_lapse
 
     @property
     def outage_planned(self) -> bool:
-        """The host being offline was asked for from Home Assistant (reboot or suspend)."""
+        """The host being offline was asked for from Home Assistant (reboot, suspend or power off)."""
         return self.reboot_planned or self.suspend_planned
 
     def ssh(self) -> SshClient:
@@ -374,6 +387,16 @@ class HostAgentRuntime:
 
     async def async_suspend(self) -> None:
         """Suspend the host to RAM through the restricted helper (Wake-on-LAN brings it back)."""
+        await self._async_put_down(SHUTDOWN_SUSPEND)
+
+    async def async_poweroff(self) -> None:
+        """Power the host off through the restricted helper (Wake-on-LAN brings it back)."""
+        await self._async_put_down(SHUTDOWN_POWEROFF)
+
+    async def _async_put_down(self, mode: str) -> None:
+        """Suspend or power off, after arming the fallback alarm when one is configured."""
+        if mode not in shutdown_modes(dict(self.entry.options)):
+            raise HomeAssistantError(f"{self.entry.title}: {mode} is not allowed for this host")
         if self.upgrade.get("state") == "running":
             raise HomeAssistantError(f"{self.entry.title}: a package upgrade is running")
         minutes = int(self.entry.options.get(CONF_WAKE_FALLBACK) or 0)
@@ -387,7 +410,10 @@ class HostAgentRuntime:
                         await remote.arm_wake_alarm(ssh, minutes)
                         armed = True
                     try:
-                        await remote.suspend(ssh)
+                        if mode == SHUTDOWN_POWEROFF:
+                            await remote.poweroff(ssh)
+                        else:
+                            await remote.suspend(ssh)
                     except remote.RemoteError:
                         # Refused (a backup is running): leave no alarm armed behind
                         if armed:

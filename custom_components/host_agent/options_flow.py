@@ -25,13 +25,15 @@ from .const import (
     CONF_AUTO_UPDATE,
     CONF_COLLECTORS,
     CONF_LANGUAGE,
+    CONF_SHUTDOWN_MODES,
     CONF_WAKE_FALLBACK,
     CONF_WAKE_ON_LAN,
     CONF_WOL_BROADCAST,
     LANGUAGES,
+    SHUTDOWN_MODES,
     WAKE_FALLBACK_MAX,
 )
-from .runtime import wake_supported
+from .runtime import shutdown_modes, wake_supported
 
 LIST = selector.TextSelector(selector.TextSelectorConfig(multiple=True))
 TEXT = selector.TextSelector()
@@ -266,6 +268,17 @@ class HostAgentOptionsFlow(OptionsFlow):
         if can_wake:
             fields[vol.Required(CONF_WAKE_ON_LAN, default=options.get(CONF_WAKE_ON_LAN, False))] = bool
             fields[vol.Optional(CONF_WOL_BROADCAST, default=options.get(CONF_WOL_BROADCAST, ""))] = str
+            # None, one or both: each mode chosen creates its own button
+            fields[vol.Optional(CONF_SHUTDOWN_MODES, default=shutdown_modes(options))] = (
+                selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=SHUTDOWN_MODES,
+                        multiple=True,
+                        mode=selector.SelectSelectorMode.LIST,
+                        translation_key="shutdown_mode",
+                    )
+                )
+            )
             fields[vol.Optional(CONF_WAKE_FALLBACK, default=options.get(CONF_WAKE_FALLBACK, 0))] = _number(
                 0, WAKE_FALLBACK_MAX, 5, "min"
             )

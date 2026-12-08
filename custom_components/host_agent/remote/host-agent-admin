@@ -16,8 +16,10 @@
 #   reboot                      reboot the host (returns first, the reboot follows a few seconds later)
 #   suspend                     suspend the host to RAM (same delay; refused while a dirvish
 #                               backup runs, Wake-on-LAN brings it back)
+#   poweroff                    power the host off (same delay and refusal as suspend)
 #   wake-alarm MINUTES          arm the hardware clock to wake the host after MINUTES, or
 #                               disarm it with 0; used as a fallback before a suspend
+#                               or a power off
 #   apt-update                  apt-get update (synchronous)
 #   apt-upgrade                 start apt-get update + upgrade in the background (refused while a
 #                               dirvish backup runs); returns first
@@ -312,6 +314,14 @@ cmd_suspend() {
     echo "SUSPENDING"
 }
 
+# Power off: the host is brought back by a Wake-on-LAN magic packet (when its firmware
+# keeps the network card powered in S5). Detached and delayed like the suspend.
+cmd_poweroff() {
+    backup_running && die "a dirvish backup is running, power off refused" 75
+    ( sleep 3; "${SYSTEMCTL}" poweroff ) </dev/null >/dev/null 2>&1 9>&- &
+    echo "POWERING_OFF"
+}
+
 # Fallback wake up: arm the hardware clock so the host comes back on its own when the
 # Wake-on-LAN packet never reaches it. Only the alarm is programmed here (rtcwake -m no):
 # the suspend itself still goes through systemd, so the system-sleep hooks keep running.
@@ -467,6 +477,7 @@ case "${command}" in
     restart) cmd_restart ;;
     reboot) cmd_reboot ;;
     suspend) cmd_suspend ;;
+    poweroff) cmd_poweroff ;;
     wake-alarm) cmd_wake_alarm "$@" ;;
     apt-update) cmd_apt_update ;;
     apt-upgrade) cmd_apt_upgrade ;;
@@ -475,5 +486,5 @@ case "${command}" in
     apt-upgrade-log) cmd_apt_upgrade_log ;;
     read-config) cmd_read_config ;;
     uninstall) cmd_uninstall "$@" ;;
-    *) die "usage: host-agent-admin status|install VERSION SHA256|configure|rollback|restart|reboot|suspend|wake-alarm MINUTES|apt-update|apt-upgrade|apt-upgrade-status|apt-upgrade-log|read-config|uninstall [--purge]" 64 ;;
+    *) die "usage: host-agent-admin status|install VERSION SHA256|configure|rollback|restart|reboot|suspend|poweroff|wake-alarm MINUTES|apt-update|apt-upgrade|apt-upgrade-status|apt-upgrade-log|read-config|uninstall [--purge]" 64 ;;
 esac

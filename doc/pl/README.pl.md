@@ -145,6 +145,7 @@ default_state: expanded     # expanded | collapsed po załadowaniu (strzałka pr
 auto_expand_critical: false # rozwiń automatycznie, gdy pojawi się problem krytyczny
 show_restart: true          # przycisk restartu (wymaga opcji restartu w integracji)
 show_suspend: true          # przycisk uśpienia (tworzony razem z Wake-on-LAN)
+show_poweroff: true         # przycisk wyłączenia (gdy wybrany w opcjach hosta)
 ```
 
 - widok zwinięty: kolorowy nagłówek (zielony / pomarańczowy / czerwony) i tylko alarmy;
@@ -168,6 +169,11 @@ show_suspend: true          # przycisk uśpienia (tworzony razem z Wake-on-LAN)
   trybie offline pozostaje wyciszony tak długo, jak host śpi, a przycisk Wake-on-LAN go budzi.
   Hosty zainstalowane przed tą wersją muszą zostać raz ponownie uwierzytelnione, aby otrzymać
   zaktualizowany program pomocniczy;
+- tryby wyłączania (opcje Ogólne, hosty z Wake-on-LAN): żaden, uśpienie, wyłączenie lub oba; każdy
+  wybrany tryb tworzy własny przycisk. Przycisk wyłączenia (potwierdzenie) uruchamia
+  `host-agent-admin poweroff` (`systemctl poweroff`), z tymi samymi odmowami, wyciszonym alertem
+  offline i zapasowym alarmem budzenia co uśpienie. Ponowne włączenie wymaga Wake-on-LAN z S5
+  w firmware;
 - dyski: ikona autotestu prowadząca do przycisków testu krótkiego / długiego (długi test prosi
   o potwierdzenie);
 - ostrzeżenia jądra (administratorzy): zignoruj kategorię albo ustaw próg dla hosta bezpośrednio z

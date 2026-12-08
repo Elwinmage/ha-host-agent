@@ -208,6 +208,12 @@ async def suspend(ssh: SshClient) -> None:
         raise RemoteError("unexpected helper output")
 
 
+async def poweroff(ssh: SshClient) -> None:
+    output = await helper(ssh, "poweroff", timeout=30)
+    if "POWERING_OFF" not in output:
+        raise RemoteError("unexpected helper output")
+
+
 async def arm_wake_alarm(ssh: SshClient, minutes: int) -> None:
     """Arm (minutes > 0) or disarm (0) the hardware clock alarm that wakes the host on its own."""
     output = await helper(ssh, "wake-alarm", str(minutes), timeout=30)

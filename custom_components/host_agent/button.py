@@ -1,4 +1,4 @@
-"""Buttons: restart the agent, reboot or suspend the host, wake it up, update its packages."""
+"""Buttons: restart the agent, reboot, suspend or power off the host, wake it up, update its packages."""
 
 from __future__ import annotations
 
@@ -7,12 +7,21 @@ from typing import Any
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import HostAgentConfigEntry
-from .const import CONF_ALLOW_REBOOT, CONF_ALLOW_UPGRADE, CONF_WAKE_FALLBACK, CONF_WAKE_ON_LAN
+from .const import (
+    CONF_ALLOW_REBOOT,
+    CONF_ALLOW_UPGRADE,
+    CONF_WAKE_FALLBACK,
+    CONF_WAKE_ON_LAN,
+    DOMAIN,
+    SHUTDOWN_POWEROFF,
+    SHUTDOWN_SUSPEND,
+)
 from .entity import HostAgentEntity
-from .runtime import HostAgentRuntime, wake_supported
+from .runtime import HostAgentRuntime, shutdown_modes, wake_supported
 
 
 async def async_setup_entry(
@@ -26,10 +35,32 @@ async def async_setup_entry(
         entities.append(RebootHostButton(runtime))
     if entry.options.get(CONF_ALLOW_UPGRADE):
         entities.append(UpgradePackagesButton(runtime))
-    # Suspending only makes sense when the host can be woken up again from here
+    # Suspending or powering off only makes sense when the host can be woken up again from here
     if entry.options.get(CONF_WAKE_ON_LAN) and wake_supported(dict(entry.data)):
-        entities.extend([WakeHostButton(runtime), SuspendHostButton(runtime)])
+        entities.append(WakeHostButton(runtime))
+        modes = shutdown_modes(dict(entry.options))
+        if SHUTDOWN_SUSPEND in modes:
+            entities.append(SuspendHostButton(runtime))
+        if SHUTDOWN_POWEROFF in modes:
+            entities.append(PowerOffHostButton(runtime))
+    _remove_dropped(hass, entry, {entity.unique_id for entity in entities})
     async_add_entities(entities)
+
+
+# Opt-in buttons: when their option is turned off, their registry entry goes too (otherwise it
+# lingers as a restored, unavailable entity)
+OPT_IN_KEYS = ("reboot_host", "upgrade_packages", "wake_host", "suspend_host", "poweroff_host")
+
+
+def _remove_dropped(hass: HomeAssistant, entry: HostAgentConfigEntry, kept: set[str | None]) -> None:
+    registry = er.async_get(hass)
+    for key in OPT_IN_KEYS:
+        unique_id = f"{entry.unique_id}_{key}"
+        if unique_id in kept:
+            continue
+        entity_id = registry.async_get_entity_id("button", DOMAIN, unique_id)
+        if entity_id:
+            registry.async_remove(entity_id)
 
 
 class RestartAgentButton(HostAgentEntity, ButtonEntity):
@@ -71,14 +102,8 @@ class RebootHostButton(_CardButton):
         await self.runtime.async_reboot()
 
 
-class SuspendHostButton(_CardButton):
-    """Suspends the host to RAM; only offered on hosts that Wake-on-LAN can bring back."""
-
-    _attr_icon = "mdi:sleep"
-    action = "suspend"
-
-    def __init__(self, runtime: HostAgentRuntime) -> None:
-        super().__init__(runtime, "suspend_host")
+class _SleepButton(_CardButton):
+    """Puts the host down until Wake-on-LAN (or the fallback alarm) brings it back."""
 
     @property
     def available(self) -> bool:
@@ -92,8 +117,31 @@ class SuspendHostButton(_CardButton):
             "wake_fallback": int(self.runtime.entry.options.get(CONF_WAKE_FALLBACK) or 0),
         }
 
+
+class SuspendHostButton(_SleepButton):
+    """Suspends the host to RAM; only offered on hosts that Wake-on-LAN can bring back."""
+
+    _attr_icon = "mdi:sleep"
+    action = SHUTDOWN_SUSPEND
+
+    def __init__(self, runtime: HostAgentRuntime) -> None:
+        super().__init__(runtime, "suspend_host")
+
     async def async_press(self) -> None:
         await self.runtime.async_suspend()
+
+
+class PowerOffHostButton(_SleepButton):
+    """Powers the host off; only offered on hosts that Wake-on-LAN can bring back."""
+
+    _attr_icon = "mdi:power-standby"
+    action = SHUTDOWN_POWEROFF
+
+    def __init__(self, runtime: HostAgentRuntime) -> None:
+        super().__init__(runtime, "poweroff_host")
+
+    async def async_press(self) -> None:
+        await self.runtime.async_poweroff()
 
 
 class WakeHostButton(_CardButton):

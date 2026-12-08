@@ -145,6 +145,7 @@ default_state: expanded     # expanded | collapsed bij het laden (de pijl schake
 auto_expand_critical: false # automatisch uitklappen wanneer er een kritiek probleem opduikt
 show_restart: true          # herstartknop (vereist de herstartoptie van de integratie)
 show_suspend: true          # slaapstandknop (wordt met Wake-on-LAN aangemaakt)
+show_poweroff: true         # uitschakelknop (als gekozen in de hostopties)
 ```
 
 - ingeklapte weergave: gekleurde kop (groen / oranje / rood) en alleen de alarmen;
@@ -168,6 +169,11 @@ show_suspend: true          # slaapstandknop (wordt met Wake-on-LAN aangemaakt)
   offlinemelding blijft onderdrukt zolang de host slaapt, en de Wake-on-LAN-knop wekt hem.
   Hosts die voor deze versie zijn geïnstalleerd, moeten eenmaal opnieuw worden geauthenticeerd
   om de bijgewerkte helper te krijgen;
+- uitschakelmodi (opties Algemeen, Wake-on-LAN-hosts): geen, slaapstand, uitschakelen of beide;
+  elke gekozen modus maakt een eigen knop aan. De uitschakelknop (bevestiging) voert
+  `host-agent-admin poweroff` uit (`systemctl poweroff`), met dezelfde weigeringen, dezelfde
+  gedempte offline-melding en hetzelfde reservewekalarm als de slaapstand. Weer aanzetten vereist
+  Wake-on-LAN vanuit S5 in de firmware;
 - schijven: zelftestpictogram dat naar de knoppen voor de korte / lange test leidt (de lange test vraagt om
   bevestiging);
 - kernelwaarschuwingen (beheerders): een categorie negeren of per host een drempel instellen vanuit het

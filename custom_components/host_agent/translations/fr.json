@@ -104,6 +104,7 @@
           "allow_reboot": "Autoriser le redémarrage de l'hôte depuis Home Assistant",
           "wake_on_lan": "Wake-on-LAN (réveiller l'hôte quand il est hors ligne)",
           "wol_broadcast": "Adresse de broadcast Wake-on-LAN",
+          "shutdown_modes": "Modes de mise hors tension de l'hôte",
           "wake_fallback": "Délai de réveil de secours (minutes)",
           "allow_upgrade": "Autoriser la mise à jour des paquets depuis Home Assistant"
         },
@@ -111,7 +112,8 @@
           "allow_reboot": "Crée un bouton « Redémarrer l'hôte ». Toute personne pouvant appuyer sur des boutons pourra alors redémarrer cet hôte.",
           "wake_on_lan": "Nécessite le Wake-on-LAN activé dans le BIOS/firmware de l'hôte. Le paquet part de Home Assistant : l'hôte doit être sur le même segment réseau (il ne traverse pas un VPN).",
           "wol_broadcast": "Vide = 255.255.255.255. Utilisez l'adresse de broadcast du sous-réseau (ex. 192.168.1.255) si le paquet n'atteint pas l'hôte.",
-          "wake_fallback": "0 = aucun. À la mise en veille depuis Home Assistant, l'horloge matérielle est armée pour réveiller l'hôte après ce délai : un hôte dont le Wake-on-LAN échoue revient quand même de lui-même. Nécessite rtcwake (util-linux) sur l'hôte : la mise en veille est refusée si l'alarme ne peut pas être armée.",
+          "shutdown_modes": "Chaque mode coché crée son propre bouton (aucun, un seul ou les deux). La mise en veille garde la session en RAM ; l'extinction arrête l'hôte et demande que le firmware autorise le Wake-on-LAN depuis S5 (état « éteint »). Les deux sont refusées pendant une sauvegarde dirvish ou une mise à niveau de paquets.",
+          "wake_fallback": "0 = aucun. À la mise en veille ou à l'extinction depuis Home Assistant, l'horloge matérielle est armée pour réveiller l'hôte après ce délai : un hôte dont le Wake-on-LAN échoue revient quand même de lui-même. Nécessite rtcwake (util-linux) sur l'hôte : la mise en veille ou l'extinction est refusée si l'alarme ne peut pas être armée. Le réveil par l'horloge après une extinction dépend aussi du firmware (réglage BIOS souvent nommé « RTC wake » / « Resume by alarm »).",
           "allow_upgrade": "Crée un bouton « Mettre à jour les paquets » (apt uniquement : apt-get update puis upgrade, les fichiers de configuration existants sont conservés, aucun paquet n'est supprimé). Refusé tant qu'une sauvegarde dirvish est en cours. Toute personne pouvant appuyer sur des boutons pourra alors mettre à jour cet hôte."
         }
       },
@@ -321,6 +323,9 @@
       "suspend_host": {
         "name": "Mettre l'hôte en veille"
       },
+      "poweroff_host": {
+        "name": "Éteindre l'hôte"
+      },
       "wake_host": {
         "name": "Réveiller l'hôte"
       },
@@ -371,6 +376,12 @@
         "187": "Erreurs non corrigées (187)",
         "197": "Secteurs en attente (197)",
         "198": "Secteurs illisibles (198)"
+      }
+    },
+    "shutdown_mode": {
+      "options": {
+        "suspend": "Mise en veille",
+        "poweroff": "Extinction"
       }
     }
   },

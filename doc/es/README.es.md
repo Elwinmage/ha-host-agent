@@ -145,6 +145,7 @@ default_state: expanded     # expanded | collapsed al cargar (el chevrón altern
 auto_expand_critical: false # desplegar automáticamente cuando aparece un problema crítico
 show_restart: true          # botón de reinicio (requiere la opción de reinicio de la integración)
 show_suspend: true          # botón de suspensión (creado con Wake-on-LAN)
+show_poweroff: true         # botón de apagado (si se elige en las opciones del equipo)
 ```
 
 - vista plegada: cabecera de color (verde / naranja / rojo) y solo las alarmas;
@@ -168,6 +169,11 @@ show_suspend: true          # botón de suspensión (creado con Wake-on-LAN)
   paquetes. La alerta de fuera de línea permanece silenciada todo el tiempo que el equipo duerme,
   y el botón Wake-on-LAN lo despierta. Los equipos instalados antes de esta versión deben volver
   a autenticarse una vez para recibir el ayudante actualizado;
+- modos de apagado (opciones General, equipos con Wake-on-LAN): ninguno, suspensión, apagado o
+  ambos; cada modo elegido crea su propio botón. El botón de apagado (confirmación) ejecuta
+  `host-agent-admin poweroff` (`systemctl poweroff`), con los mismos rechazos, la misma alerta
+  silenciada y la misma alarma de despertar de respaldo que la suspensión. Volver a encenderlo
+  requiere Wake-on-LAN desde S5 en el firmware;
 - discos: icono de autotest que lleva a los botones de test corto / largo (el test largo pide
   confirmación);
 - advertencias del kernel (usuarios administradores): ignorar una categoría o fijar un umbral por equipo desde el
