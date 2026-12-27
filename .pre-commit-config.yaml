@@ -69,7 +69,10 @@ repos:
       - id: integration-mypy
         name: integration typecheck (mypy)
         language: python
-        additional_dependencies: &hass_deps [pytest-homeassistant-custom-component, asyncssh, paho-mqtt, pyyaml, mypy]
+        # Home Assistant pins habluetooth in a constraints file that pip ignores here;
+        # the test plugin does not support 10 yet (try without the limit after an HA release)
+        additional_dependencies: &hass_deps
+          [pytest-homeassistant-custom-component, "habluetooth<10", asyncssh, paho-mqtt, pyyaml, mypy]
         entry: python -m mypy custom_components/host_agent --ignore-missing-imports --follow-imports=silent
         files: ^custom_components/host_agent/.*\.py$
         pass_filenames: false

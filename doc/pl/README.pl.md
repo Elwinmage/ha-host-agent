@@ -116,6 +116,7 @@ jest włączona). Aktualizacja:
 | Disks | interwał odczytu SMART, progi temperatury, harmonogram autotestów (krótki / długi / okno czasowe / postęp), ignorowane dyski |
 | Filesystems | punkty montowania, które muszą być zamontowane, punkty montowania do obserwowania, progi zajętego miejsca |
 | dirvish backups | banki (domyślnie: `master.conf`), ignorowane vaulty, maksymalny wiek, długość osi czasu, obsługa kodu 24 rsync |
+| Phones | telefony zapisywane przez [phone-backup](https://github.com/Elwinmage/phone-backup) na tym hoście: próg ostrzeżenia i krytyczny bez pełnej kopii (domyślnie: 3 i 7 dni), dane, które już nie docierają, ignorowane telefony |
 | Jobs | dodawanie / edycja / usuwanie zadań: najnowszy plik pasujący do wzorca (+ opcjonalne wyrażenie regularne sukcesu) albo raport przesłany przez `host-agent report` |
 | System | progi temperatury CPU i pamięci, zasilanie Raspberry Pi, synchronizacja zegara |
 | RAID and ZFS | progi pojemności pul, maksymalny wiek scrubu |
@@ -140,7 +141,7 @@ device_id: 0123abcd...      # urządzenie hosta (edytor wizualny)
 # node_id: bkup             # zamiast device_id, dla agenta zainstalowanego ręcznie
 title: Serveur de sauvegarde  # domyślnie: nazwa urządzenia
 days: 14                    # długość osi czasu kopii
-show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # domyślnie: wszystko
+show: [issues, system, disks, filesystems, storage, gpus, vaults, phones, jobs]   # domyślnie: wszystko
 default_state: expanded     # expanded | collapsed po załadowaniu (strzałka przełącza, bez zapamiętywania)
 auto_expand_critical: false # rozwiń automatycznie, gdy pojawi się problem krytyczny
 show_restart: true          # przycisk restartu (wymaga opcji restartu w integracji)
@@ -191,6 +192,7 @@ show_poweroff: true         # przycisk wyłączenia (gdy wybrany w opcjach hosta
 - karty graficzne (temperatura, moc, wentylator, paski obciążenia i pamięci wideo);
 - vaulty dirvish z ostatnim sukcesem, rozmiarem i liczbą plików oraz osią czasu dzień po dniu (sukces / ostrzeżenie / błąd /
   w toku);
+- telefony z ostatnią pełną kopią, rozmiarem, plikami do wysłania i tą samą osią czasu;
 - zadania z ostatnim sukcesem.
 
 Każdy wiersz otwiera odpowiednią encję. Kolory zależą od motywu (`--success-color`,
@@ -260,7 +262,7 @@ którego można użyć także we własnych automatyzacjach:
 | `entity_id`, `name` | czujnik problemu |
 | `host`, `node_id` | host |
 | `host_sensor` | `true` dla czujnika Problem samego hosta, `false` dla dysku, systemu plików, vaultu… |
-| `kind` | `host`, `disk`, `filesystem`, `vault`, `job`, `system`, `gpu`… |
+| `kind` | `host`, `disk`, `filesystem`, `vault`, `phone`, `job`, `system`, `gpu`… |
 | `state`, `previous_state`, `issues`, `previous_issues` | nowe i poprzednie wartości |
 | `elapsed` | sekundy spędzone w poprzednim stanie (dla `new_issue`: od początku problemu) |
 | `since` | początek nowego stanu (ISO 8601) |

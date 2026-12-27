@@ -113,6 +113,7 @@ option is enabled). An update:
 | Disks | SMART reading interval, temperature thresholds, self-test schedule (short / long / time window / progress), ignored disks |
 | Filesystems | mountpoints that must be mounted, mountpoints to watch, used space thresholds |
 | dirvish backups | banks (default: `master.conf`), ignored vaults, maximum age, timeline length, rsync 24 handling |
+| Phones | phones saved by [phone-backup](https://github.com/Elwinmage/phone-backup) on this host: warning and critical delay without a complete backup (default: 3 and 7 days), data no longer received, ignored phones |
 | Jobs | add / edit / delete jobs: newest file matching a glob (+ optional success regex), or a report pushed with `host-agent report` |
 | System | CPU temperature and memory thresholds, Raspberry Pi power, clock synchronisation |
 | RAID and ZFS | pool capacity thresholds, maximum scrub age |
@@ -137,7 +138,7 @@ device_id: 0123abcd...      # the host device (visual editor)
 # node_id: bkup             # instead of device_id, for an agent installed by hand
 title: Serveur de sauvegarde  # default: device name
 days: 14                    # backup timeline length
-show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # default: all
+show: [issues, system, disks, filesystems, storage, gpus, vaults, phones, jobs]   # default: all
 default_state: expanded     # expanded | collapsed at load (the chevron toggles, not persisted)
 auto_expand_critical: false # unfold automatically when a critical issue appears
 show_restart: true          # reboot button (needs the integration's reboot option)
@@ -197,6 +198,7 @@ show_poweroff: true         # power off button (when chosen in the host options)
 - graphics cards (temperature, power, fan, load and video memory bars);
 - dirvish vaults with last success, size and file count, and a per-day timeline (success / warning / failure /
   running);
+- phones with last complete backup, size, files still to send and the same timeline;
 - jobs with last success.
 
 Every row opens the corresponding entity. Colours follow the theme (`--success-color`,
@@ -266,7 +268,7 @@ usable in your own automations too:
 | `entity_id`, `name` | problem sensor |
 | `host`, `node_id` | host |
 | `host_sensor` | `true` for the host's own Problem sensor, `false` for a disk, filesystem, vault… |
-| `kind` | `host`, `disk`, `filesystem`, `vault`, `job`, `system`, `gpu`… |
+| `kind` | `host`, `disk`, `filesystem`, `vault`, `phone`, `job`, `system`, `gpu`… |
 | `state`, `previous_state`, `issues`, `previous_issues` | new and previous values |
 | `elapsed` | seconds spent in the previous state (for `new_issue`: since the problem started) |
 | `since` | start of the new state (ISO 8601) |

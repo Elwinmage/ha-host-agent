@@ -19,6 +19,7 @@ COLLECTOR_NAMES = (
     "filesystem",
     "dirvish",
     "jobs",
+    "phones",
     "system",
     "gpu",
     "services",
@@ -243,6 +244,22 @@ class JobsConfig:
 
 
 @dataclass
+class PhonesConfig:
+    """Android phones saved by phone-backup (enabled when its status directory exists)."""
+
+    enabled: bool = True
+    interval: int = 300
+    status_dir: str = "/var/lib/phone-backup/status"
+    # Names (as paired) or identifiers of the phones to ignore
+    exclude: list[str] = field(default_factory=list)
+    # Days since the last complete backup: a phone may be away for a while
+    max_age_days: Thresholds = field(default_factory=lambda: Thresholds(3, 7))
+    # Warn when a kind of data (contacts, messages...) is not received any more
+    check_sections: bool = True
+    history_days: int = 14
+
+
+@dataclass
 class SystemConfig:
     enabled: bool = True
     interval: int = 60
@@ -351,6 +368,7 @@ class Config:
     filesystem: FilesystemConfig = field(default_factory=FilesystemConfig)
     dirvish: DirvishConfig = field(default_factory=DirvishConfig)
     jobs: JobsConfig = field(default_factory=JobsConfig)
+    phones: PhonesConfig = field(default_factory=PhonesConfig)
     system: SystemConfig = field(default_factory=SystemConfig)
     gpu: GpuConfig = field(default_factory=GpuConfig)
     services: ServicesConfig = field(default_factory=ServicesConfig)
@@ -698,7 +716,7 @@ def _parse_simple(cls: type[T], data: Any, path: str, min_interval: int) -> T:
             values[name] = _typed(section, name, kind, current, path)
     if values.get("interval", min_interval) < min_interval:
         raise ConfigError(f"'{path}.interval' must be at least {min_interval} seconds")
-    for name in ("window_hours", "scrub_max_age_days"):
+    for name in ("window_hours", "scrub_max_age_days", "history_days"):
         if name in values and values[name] < 1:
             raise ConfigError(f"'{path}.{name}' must be at least 1")
     for index, pattern in enumerate(
@@ -737,6 +755,7 @@ def parse_config(data: Any) -> Config:
         filesystem=_parse_filesystem(collectors.get("filesystem")),
         dirvish=_parse_dirvish(collectors.get("dirvish")),
         jobs=_parse_jobs(collectors.get("jobs")),
+        phones=_parse_simple(PhonesConfig, collectors.get("phones"), "collectors.phones", 30),
         system=_parse_system(collectors.get("system")),
         gpu=_parse_simple(GpuConfig, collectors.get("gpu"), "collectors.gpu", 10),
         services=_parse_simple(ServicesConfig, collectors.get("services"), "collectors.services", 30),

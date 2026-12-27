@@ -92,6 +92,8 @@ One device per host (`host_agent_<node_id>`). Entity ids are stable:
 | Free space | `fs_<mount>_free` | GiB (MiB below 10 GiB) |
 | Backup (binary_sensor, problem) | `vault_<vault>` | dirvish vault; attributes: last image, status, duration, `last_success`, `running`, `history` (one entry per day) |
 | Last successful backup | `vault_<vault>_last_success` | timestamp |
+| Phone (binary_sensor, problem) | `phone_<name>` | phone-backup; attributes: `last_success`, `last_seen`, `pending_files`, files, size, battery and versions at the last contact, `lost_sections`, `history` |
+| Last successful backup of a phone | `phone_<name>_last_success` | timestamp |
 | Job (binary_sensor, problem) | `job_<name>` | attributes: last run, status, message, file |
 | Last successful run | `job_<name>_last_success` | timestamp |
 | System (binary_sensor, problem) | `system` | attributes: reboot required, OS, kernel, model |
@@ -110,7 +112,7 @@ One device per host (`host_agent_<node_id>`). Entity ids are stable:
 | Inodes used | `fs_<mount>_inodes` | % (diagnostic) |
 
 Every problem entity carries a `kind` attribute (`host`, `disk`, `filesystem`, `vault`,
-`job`, `system`, `gpu`, `pool`, `services`, `updates`, `kernel`), used by the card.
+`phone`, `job`, `system`, `gpu`, `pool`, `services`, `updates`, `kernel`), used by the card.
 
 ### Other checks
 
@@ -199,6 +201,15 @@ For an immediate update after each run, add to `master.conf`:
 ```
 post-server: /usr/local/bin/host-agent notify dirvish
 ```
+
+**Phones**: Android phones saved by [phone-backup](https://github.com/Elwinmage/phone-backup)
+(0.1.1 or newer) on the same host are found automatically, through its status files. The
+delay is counted in days since the last complete backup, as a phone may be away: warning
+after 3, critical after 7 (`max_age_days`). A transfer error is reported once the last
+backup is a day old, since an interrupted one resumes by itself. A warning also tells when
+a kind of data is no longer received, for instance contacts after Android withdrew the
+permission. Do not add the phones to `dirvish.banks`: its delay in hours is too short. A
+phone revoked with `phone-backup revoke` disappears without an alert.
 
 **Jobs**: anything else that must run regularly.
 

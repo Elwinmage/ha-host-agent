@@ -23,6 +23,7 @@ ALLOWED_COLLECTORS = {
     "filesystem",
     "dirvish",
     "jobs",
+    "phones",
     "system",
     "gpu",
     "services",

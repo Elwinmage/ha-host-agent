@@ -116,6 +116,18 @@ collectors:
     # Immediate update after each backup, in master.conf:
     #   post-server: /usr/local/bin/host-agent notify dirvish
 
+  # Android phones saved by phone-backup on this host (nothing without it)
+  phones:
+    enabled: true
+    interval: 300
+    status_dir: /var/lib/phone-backup/status
+    exclude: []         # names or identifiers, e.g. [Galaxy Test]
+    max_age_days:       # since the last complete backup
+      warning: 3
+      critical: 7
+    check_sections: true  # warn when contacts, messages... are no longer received
+    history_days: 14
+
   # Freshness of other jobs (rsync pushes, scripts...)
   jobs:
     interval: 300

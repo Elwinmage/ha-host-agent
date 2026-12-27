@@ -117,6 +117,15 @@ SECTIONS: dict[str, list[Field]] = {
         ("changes_factor", "changes_factor", 5.0, _number(1.5, 100, step=0.5), float),
         ("changes_min", "changes_min", 1000, _number(1, 10_000_000), _int),
     ],
+    "phones": [
+        ("enabled", "enabled", True, selector.BooleanSelector(), bool),
+        ("age_warning", "max_age_days.warning", 3, _number(1, 365, unit="d"), _int),
+        ("age_critical", "max_age_days.critical", 7, _number(1, 365, unit="d"), _int),
+        ("check_sections", "check_sections", True, selector.BooleanSelector(), bool),
+        ("exclude", "exclude", [], LIST, _clean_list),
+        ("history_days", "history_days", 14, _number(1, 60, unit="d"), _int),
+        ("status_dir", "status_dir", "/var/lib/phone-backup/status", TEXT, str),
+    ],
     "system": [
         ("enabled", "enabled", True, selector.BooleanSelector(), bool),
         ("cpu_warning", "cpu_temperature.warning", 90, _number(30, 110, unit="°C"), _int),
@@ -171,6 +180,7 @@ ORDERED_PAIRS = [
     ("memory_warning", "memory_critical"),
     ("inodes_warning", "inodes_critical"),
     ("capacity_warning", "capacity_critical"),
+    ("age_warning", "age_critical"),
 ]
 
 
@@ -233,7 +243,7 @@ class HostAgentOptionsFlow(OptionsFlow):
     # ------------------------------------------------------------------ #
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        menu = ["general", "system", "smart", "filesystem", "storage", "dirvish", "jobs", "gpu"]
+        menu = ["general", "system", "smart", "filesystem", "storage", "dirvish", "phones", "jobs", "gpu"]
         menu += ["services", "updates", "kernel"]
         if self._kernel_rules:
             menu.append("kernel_rules")
@@ -332,6 +342,9 @@ class HostAgentOptionsFlow(OptionsFlow):
 
     async def async_step_dirvish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._section_step("dirvish", user_input)
+
+    async def async_step_phones(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._section_step("phones", user_input)
 
     async def async_step_system(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._section_step("system", user_input)

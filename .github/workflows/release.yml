@@ -39,7 +39,7 @@ jobs:
           if git rev-parse -q --verify "refs/tags/v${{ inputs.version }}" >/dev/null; then
             echo "::error::tag v${{ inputs.version }} already exists"; exit 1
           fi
-      - run: pip install -e './agent[dev]' pytest-homeassistant-custom-component asyncssh
+      - run: pip install -e './agent[dev]' pytest-homeassistant-custom-component 'habluetooth<10' asyncssh
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

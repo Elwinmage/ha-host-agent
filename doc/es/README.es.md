@@ -116,6 +116,7 @@ la opción está activada). Una actualización:
 | Disks | intervalo de lectura SMART, umbrales de temperatura, programación de los autotests (corto / largo / franja horaria / progreso), discos ignorados |
 | Filesystems | puntos de montaje que deben estar montados, puntos de montaje que vigilar, umbrales de espacio usado |
 | dirvish backups | bancos (por defecto: `master.conf`), vaults ignorados, antigüedad máxima, longitud de la línea de tiempo, tratamiento del código 24 de rsync |
+| Phones | teléfonos guardados por [phone-backup](https://github.com/Elwinmage/phone-backup) en este host: plazo de aviso y crítico sin copia completa (por defecto: 3 y 7 días), datos que ya no se reciben, teléfonos ignorados |
 | Jobs | añadir / editar / eliminar tareas: archivo más reciente que coincide con un patrón (+ regex de éxito opcional), o un informe enviado con `host-agent report` |
 | System | umbrales de temperatura de CPU y de memoria, alimentación de la Raspberry Pi, sincronización del reloj |
 | RAID and ZFS | umbrales de capacidad de los pools, antigüedad máxima del scrub |
@@ -140,7 +141,7 @@ device_id: 0123abcd...      # el dispositivo del equipo (editor visual)
 # node_id: bkup             # en lugar de device_id, para un agente instalado a mano
 title: Serveur de sauvegarde  # por defecto: nombre del dispositivo
 days: 14                    # longitud de la línea de tiempo de las copias
-show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # por defecto: todo
+show: [issues, system, disks, filesystems, storage, gpus, vaults, phones, jobs]   # por defecto: todo
 default_state: expanded     # expanded | collapsed al cargar (el chevrón alterna, no se guarda)
 auto_expand_critical: false # desplegar automáticamente cuando aparece un problema crítico
 show_restart: true          # botón de reinicio (requiere la opción de reinicio de la integración)
@@ -191,6 +192,7 @@ show_poweroff: true         # botón de apagado (si se elige en las opciones del
 - tarjetas gráficas (temperatura, potencia, ventilador, barras de carga y de memoria de vídeo);
 - vaults de dirvish con último éxito, tamaño y número de archivos, y una línea de tiempo por día (éxito / advertencia / fallo /
   en curso);
+- teléfonos con última copia completa, tamaño, archivos por enviar y la misma línea de tiempo;
 - tareas con último éxito.
 
 Cada fila abre la entidad correspondiente. Los colores siguen el tema (`--success-color`,
@@ -260,7 +262,7 @@ utilizable también en sus propias automatizaciones:
 | `entity_id`, `name` | sensor de problema |
 | `host`, `node_id` | equipo |
 | `host_sensor` | `true` para el sensor Problem del propio equipo, `false` para un disco, un sistema de archivos, un vault… |
-| `kind` | `host`, `disk`, `filesystem`, `vault`, `job`, `system`, `gpu`… |
+| `kind` | `host`, `disk`, `filesystem`, `vault`, `phone`, `job`, `system`, `gpu`… |
 | `state`, `previous_state`, `issues`, `previous_issues` | valores nuevos y anteriores |
 | `elapsed` | segundos pasados en el estado anterior (para `new_issue`: desde que empezó el problema) |
 | `since` | inicio del nuevo estado (ISO 8601) |

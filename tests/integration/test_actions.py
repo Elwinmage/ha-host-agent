@@ -722,3 +722,18 @@ async def test_upgrade_option_in_the_options_flow(hass: HomeAssistant, mqtt_mock
     assert entry.options["allow_upgrade"] is True
     await hass.async_block_till_done()
     assert hass.states.get(UPGRADE) is not None
+
+
+async def test_phones_in_the_options_flow(hass: HomeAssistant, mqtt_mock, fake_remote) -> None:
+    entry = await setup(hass)
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    assert "phones" in result["menu_options"]
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "phones"})
+    result = await flow.async_configure(result["flow_id"], {"age_warning": 9, "age_critical": 7})
+    assert result["errors"] == {"age_warning": "warning_above_critical"}
+    result = await flow.async_configure(result["flow_id"], {"age_warning": 5, "age_critical": 10})
+    assert result["type"] == "create_entry"
+    phones = entry.options["collectors"]["phones"]
+    assert phones["max_age_days"] == {"warning": 5, "critical": 10}
+    assert phones["status_dir"] == "/var/lib/phone-backup/status"

@@ -8,6 +8,7 @@ from host_agent.collectors.filesystem import FilesystemCollector
 from host_agent.collectors.gpu import GpuCollector
 from host_agent.collectors.jobs import JobsCollector
 from host_agent.collectors.kernel import KernelCollector
+from host_agent.collectors.phones import PhonesCollector
 from host_agent.collectors.services import ServicesCollector
 from host_agent.collectors.smart import SmartCollector
 from host_agent.collectors.storage import StorageCollector
@@ -29,6 +30,8 @@ def build_collectors(cfg: Config, translate: Translator) -> list[Collector]:
         collectors.append(DirvishCollector(cfg.dirvish, translate))
     if cfg.jobs.items:
         collectors.append(JobsCollector(cfg.jobs, cfg.reports_dir, translate))
+    if cfg.phones.enabled:
+        collectors.append(PhonesCollector(cfg.phones, translate))
     if cfg.gpu.enabled:
         collectors.append(GpuCollector(cfg.gpu, translate))
     if cfg.services.enabled:
@@ -49,6 +52,7 @@ __all__ = [
     "GpuCollector",
     "JobsCollector",
     "KernelCollector",
+    "PhonesCollector",
     "ServicesCollector",
     "SmartCollector",
     "StorageCollector",

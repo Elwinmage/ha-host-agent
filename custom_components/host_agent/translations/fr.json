@@ -86,6 +86,7 @@
           "filesystem": "Systèmes de fichiers",
           "storage": "RAID et ZFS",
           "dirvish": "Sauvegardes dirvish",
+          "phones": "Téléphones (phone-backup)",
           "jobs": "Tâches (rsync, scripts…)",
           "gpu": "Cartes graphiques",
           "services": "Services systemd",
@@ -175,6 +176,19 @@
         },
         "data_description": {
           "anomaly": "Compare les statistiques rsync de la dernière image aux précédentes : une forte baisse ou une rafale de modifications peut révéler une suppression ou un chiffrement massifs."
+        }
+      },
+      "phones": {
+        "title": "Téléphones (phone-backup)",
+        "description": "{detail}",
+        "data": {
+          "enabled": "Surveiller les téléphones sauvegardés par phone-backup sur cet hôte",
+          "age_warning": "Avertissement sans sauvegarde complète depuis",
+          "age_critical": "Critique sans sauvegarde complète depuis",
+          "check_sections": "Avertir quand un type de données (contacts, messages…) n'est plus reçu",
+          "exclude": "Téléphones ignorés",
+          "history_days": "Jours affichés dans la frise",
+          "status_dir": "Dossier d'état de phone-backup"
         }
       },
       "jobs": {

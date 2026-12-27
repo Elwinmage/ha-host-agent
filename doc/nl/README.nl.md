@@ -116,6 +116,7 @@ optie aan staat). Een update:
 | Disks | SMART-leesinterval, temperatuurdrempels, planning van de zelftests (kort / lang / tijdvenster / voortgang), genegeerde schijven |
 | Filesystems | koppelpunten die gekoppeld moeten zijn, te bewaken koppelpunten, drempels voor gebruikte ruimte |
 | dirvish backups | banks (standaard: `master.conf`), genegeerde vaults, maximale leeftijd, lengte van de tijdlijn, afhandeling van rsync-code 24 |
+| Phones | telefoons die [phone-backup](https://github.com/Elwinmage/phone-backup) op deze host opslaat: termijn voor waarschuwing en kritiek zonder volledige back-up (standaard: 3 en 7 dagen), gegevens die niet meer binnenkomen, genegeerde telefoons |
 | Jobs | jobs toevoegen / bewerken / verwijderen: nieuwste bestand dat op een patroon past (+ optionele succes-regex), of een rapport gepusht met `host-agent report` |
 | System | drempels voor CPU-temperatuur en geheugen, voeding van de Raspberry Pi, kloksynchronisatie |
 | RAID and ZFS | drempels voor de capaciteit van de pools, maximale leeftijd van de scrub |
@@ -140,7 +141,7 @@ device_id: 0123abcd...      # het apparaat van de host (visuele editor)
 # node_id: bkup             # in plaats van device_id, voor een met de hand geïnstalleerde agent
 title: Serveur de sauvegarde  # standaard: apparaatnaam
 days: 14                    # lengte van de back-uptijdlijn
-show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # standaard: alles
+show: [issues, system, disks, filesystems, storage, gpus, vaults, phones, jobs]   # standaard: alles
 default_state: expanded     # expanded | collapsed bij het laden (de pijl schakelt om, wordt niet onthouden)
 auto_expand_critical: false # automatisch uitklappen wanneer er een kritiek probleem opduikt
 show_restart: true          # herstartknop (vereist de herstartoptie van de integratie)
@@ -191,6 +192,7 @@ show_poweroff: true         # uitschakelknop (als gekozen in de hostopties)
 - grafische kaarten (temperatuur, vermogen, ventilator, balken voor belasting en videogeheugen);
 - dirvish-vaults met laatste succes, grootte en aantal bestanden, en een tijdlijn per dag (succes / waarschuwing / mislukt /
   bezig);
+- telefoons met laatste volledige back-up, grootte, nog te verzenden bestanden en dezelfde tijdlijn;
 - jobs met laatste succes.
 
 Elke rij opent de bijbehorende entiteit. De kleuren volgen het thema (`--success-color`,
@@ -260,7 +262,7 @@ ook bruikbaar in je eigen automatiseringen:
 | `entity_id`, `name` | probleemsensor |
 | `host`, `node_id` | host |
 | `host_sensor` | `true` voor de sensor Problem van de host zelf, `false` voor een schijf, een bestandssysteem, een vault… |
-| `kind` | `host`, `disk`, `filesystem`, `vault`, `job`, `system`, `gpu`… |
+| `kind` | `host`, `disk`, `filesystem`, `vault`, `phone`, `job`, `system`, `gpu`… |
 | `state`, `previous_state`, `issues`, `previous_issues` | nieuwe en vorige waarden |
 | `elapsed` | seconden in de vorige toestand (bij `new_issue`: sinds het begin van het probleem) |
 | `since` | begin van de nieuwe toestand (ISO 8601) |

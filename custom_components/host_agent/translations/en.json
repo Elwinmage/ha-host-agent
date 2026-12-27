@@ -86,6 +86,7 @@
           "filesystem": "Filesystems",
           "storage": "RAID and ZFS",
           "dirvish": "dirvish backups",
+          "phones": "Phones (phone-backup)",
           "jobs": "Jobs (rsync, scripts...)",
           "gpu": "Graphics cards",
           "services": "systemd services",
@@ -175,6 +176,19 @@
         },
         "data_description": {
           "anomaly": "Compares rsync statistics of the last image with the previous ones: a sharp drop or a burst of changes can reveal a mass deletion or encryption."
+        }
+      },
+      "phones": {
+        "title": "Phones (phone-backup)",
+        "description": "{detail}",
+        "data": {
+          "enabled": "Watch the phones saved by phone-backup on this host",
+          "age_warning": "Warning without a complete backup for",
+          "age_critical": "Critical without a complete backup for",
+          "check_sections": "Warn when a kind of data (contacts, messages...) is no longer received",
+          "exclude": "Ignored phones",
+          "history_days": "Days shown in the timeline",
+          "status_dir": "Status directory of phone-backup"
         }
       },
       "jobs": {

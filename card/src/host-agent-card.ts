@@ -9,7 +9,17 @@ import type { HassEntity, HomeAssistant, HostAgentCardConfig, Section, Severity 
 const VERSION = "__VERSION__";
 // How long the "sending" state stays on screen, so that it is seen (ms)
 const MIN_SENDING = 700;
-export const ALL_SECTIONS: Section[] = ["issues", "system", "disks", "filesystems", "storage", "gpus", "vaults", "jobs"];
+export const ALL_SECTIONS: Section[] = [
+  "issues",
+  "system",
+  "disks",
+  "filesystems",
+  "storage",
+  "gpus",
+  "vaults",
+  "phones",
+  "jobs",
+];
 
 const STATUS_ICON: Record<Severity, string> = {
   ok: "mdi:check-circle",
@@ -62,7 +72,8 @@ export class HostAgentCard extends LitElement {
     const model = this.model();
     if (!model) return 2;
     if (!this.expanded) return 1 + model.issues.length;
-    return 2 + model.disks.length + model.filesystems.length + model.vaults.length + model.jobs.length;
+    const backups = model.vaults.length + model.phones.length + model.jobs.length;
+    return 2 + model.disks.length + model.filesystems.length + backups;
   }
 
   public getGridOptions() {
@@ -301,6 +312,7 @@ export class HostAgentCard extends LitElement {
         ${this.shown("storage") && model.pools.length ? this.renderPools(model.pools) : nothing}
         ${this.shown("gpus") && model.gpus.length ? this.renderGpus(model.gpus) : nothing}
         ${this.shown("vaults") && model.vaults.length ? this.renderVaults(model.vaults) : nothing}
+        ${this.shown("phones") && model.phones.length ? this.renderPhones(model.phones) : nothing}
         ${this.shown("jobs") && model.jobs.length ? this.renderJobs(model.jobs) : nothing}
       </ha-card>
     `;
@@ -929,13 +941,11 @@ export class HostAgentCard extends LitElement {
   }
 
   private renderVaults(vaults: Subject[]): TemplateResult {
-    const days = this.config?.days ?? 14;
     return html`
       <div class="section">
         ${this.sectionTitle("vaults", "mdi:backup-restore")}
         ${vaults.map((vault) => {
           const attrs = vault.entity.attributes;
-          const history = ((attrs.history as { date: string; status: string | null }[]) || []).slice(-days);
           return html`
             <div class="row vault" @click=${() => this.moreInfo(vault.entity.entity_id)}>
               <ha-icon class="state sev-${vault.severity}" icon="mdi:backup-restore"></ha-icon>
@@ -952,16 +962,64 @@ export class HostAgentCard extends LitElement {
                   ${attrs.last_stats?.size_bytes ? html` · ${formatBytes(this.hass, attrs.last_stats.size_bytes)}` : nothing}
                 </div>
               </div>
-              <div class="timeline">
-                ${history.map(
-                  (day) => html`<span
-                    class="day ${day.status ?? "none"}"
-                    title="${day.date} · ${this.t(`day_${day.status ?? "none"}` as StringKey)}"
-                  ></span>`,
-                )}
-              </div>
+              ${this.renderTimeline(vault)}
             </div>
             ${this.renderSubjectIssues(vault)}
+          `;
+        })}
+      </div>
+    `;
+  }
+
+  private renderTimeline(subject: Subject): TemplateResult {
+    const history = (subject.entity.attributes.history as { date: string; status: string | null }[]) || [];
+    return html`<div class="timeline">
+      ${history.slice(-(this.config?.days ?? 14)).map(
+        (day) => html`<span
+          class="day ${day.status ?? "none"}"
+          title="${day.date} · ${this.t(`day_${day.status ?? "none"}` as StringKey)}"
+        ></span>`,
+      )}
+    </div>`;
+  }
+
+  private renderPhones(phones: Subject[]): TemplateResult {
+    return html`
+      <div class="section">
+        ${this.sectionTitle("phones", "mdi:cellphone")}
+        ${phones.map((phone) => {
+          const attrs = phone.entity.attributes;
+          const details = [
+            attrs.last_success
+              ? this.t("last_success", { time: relativeTime(this.hass, attrs.last_success) })
+              : this.t("day_none"),
+            attrs.files ? this.t("files", { count: formatNumber(this.hass, attrs.files) }) : undefined,
+            attrs.size_bytes ? formatBytes(this.hass, attrs.size_bytes) : undefined,
+            // A phone that is around but not saved is another problem than an absent one
+            phone.severity !== "ok" && attrs.last_seen
+              ? this.t("seen", { time: relativeTime(this.hass, attrs.last_seen) })
+              : undefined,
+          ].filter(Boolean);
+          return html`
+            <div class="row vault" @click=${() => this.moreInfo(phone.entity.entity_id)}>
+              <ha-icon
+                class="state sev-${phone.severity}"
+                icon=${phone.severity === "ok" ? "mdi:cellphone-check" : "mdi:cellphone-remove"}
+              ></ha-icon>
+              <div class="info">
+                <div class="primary">
+                  ${attrs.phone}
+                  ${attrs.pending_files
+                    ? html`<span class="badge">
+                        ${this.t("pending_files", { count: formatNumber(this.hass, attrs.pending_files) })}
+                      </span>`
+                    : nothing}
+                </div>
+                <div class="secondary">${details.join(" · ")}</div>
+              </div>
+              ${this.renderTimeline(phone)}
+            </div>
+            ${this.renderSubjectIssues(phone)}
           `;
         })}
       </div>
@@ -1238,7 +1296,7 @@ if (!customElements.get("host-agent-card")) {
   (window as any).customCards.push({
     type: "host-agent-card",
     name: "Host Agent",
-    description: "Health of a host monitored by ha-host-agent: disks, filesystems, backups, jobs.",
+    description: "Health of a host monitored by ha-host-agent: disks, filesystems, backups, phones, jobs.",
     preview: true,
     documentationURL: "https://github.com/Elwinmage/ha-host-agent",
   });

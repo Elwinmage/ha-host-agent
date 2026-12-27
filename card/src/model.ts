@@ -1,6 +1,6 @@
 // Resolve the entities of one host from the Home Assistant state.
 //
-// Problem binary sensors carry a `kind` attribute (host, disk, filesystem, vault, job,
+// Problem binary sensors carry a `kind` attribute (host, disk, filesystem, vault, phone, job,
 // system); their metrics share the same object id plus a suffix, as created by the agent
 // discovery (`<platform>.<node>_<key>`).
 
@@ -43,6 +43,7 @@ export interface HostModel {
   kernel?: Subject;
   filesystems: Subject[];
   vaults: Subject[];
+  phones: Subject[];
   jobs: Subject[];
 }
 
@@ -142,6 +143,7 @@ export function buildModel(hass: HomeAssistant, config: HostAgentCardConfig): Ho
       String(a.entity.attributes.mountpoint).localeCompare(String(b.entity.attributes.mountpoint)),
     ),
     vaults: ofKind("vault"),
+    phones: ofKind("phone"),
     jobs: ofKind("job"),
     gpus: ofKind("gpu"),
     pools: ofKind("pool"),

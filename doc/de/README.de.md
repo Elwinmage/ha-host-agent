@@ -116,6 +116,7 @@ Option aktiviert ist). Eine Aktualisierung:
 | Disks | SMART-Leseintervall, Temperaturschwellen, Zeitplan der Selbsttests (kurz / lang / Zeitfenster / Fortschritt), ignorierte Festplatten |
 | Filesystems | Einhängepunkte, die eingehängt sein müssen, zu überwachende Einhängepunkte, Schwellen für belegten Platz |
 | dirvish backups | Banks (Standard: `master.conf`), ignorierte Vaults, Höchstalter, Länge der Zeitleiste, Behandlung von rsync-Code 24 |
+| Phones | von [phone-backup](https://github.com/Elwinmage/phone-backup) auf diesem Host gesicherte Telefone: Warn- und kritische Frist ohne vollständige Sicherung (Standard: 3 und 7 Tage), nicht mehr empfangene Daten, ignorierte Telefone |
 | Jobs | Jobs hinzufügen / bearbeiten / löschen: neueste Datei, die auf ein Muster passt (+ optionaler Erfolgs-Regex), oder ein mit `host-agent report` gesendeter Bericht |
 | System | Schwellen für CPU-Temperatur und Arbeitsspeicher, Stromversorgung des Raspberry Pi, Uhrensynchronisation |
 | RAID and ZFS | Schwellen für die Pool-Kapazität, Höchstalter des Scrubs |
@@ -140,7 +141,7 @@ device_id: 0123abcd...      # das Gerät des Hosts (visueller Editor)
 # node_id: bkup             # statt device_id, für einen von Hand installierten Agenten
 title: Serveur de sauvegarde  # Standard: Gerätename
 days: 14                    # Länge der Backup-Zeitleiste
-show: [issues, system, disks, filesystems, storage, gpus, vaults, jobs]   # Standard: alles
+show: [issues, system, disks, filesystems, storage, gpus, vaults, phones, jobs]   # Standard: alles
 default_state: expanded     # expanded | collapsed beim Laden (der Pfeil schaltet um, wird nicht gespeichert)
 auto_expand_critical: false # automatisch aufklappen, wenn ein kritisches Problem auftritt
 show_restart: true          # Neustart-Schaltfläche (braucht die Neustart-Option der Integration)
@@ -191,6 +192,7 @@ show_poweroff: true         # Schaltfläche zum Ausschalten (wenn in den Host-Op
 - Grafikkarten (Temperatur, Leistung, Lüfter, Balken für Last und Videospeicher);
 - dirvish-Vaults mit letztem Erfolg, Größe und Dateianzahl sowie einer Zeitleiste je Tag (Erfolg / Warnung / Fehler /
   läuft);
+- Telefone mit letzter vollständiger Sicherung, Größe, noch zu sendenden Dateien und derselben Zeitleiste;
 - Jobs mit letztem Erfolg.
 
 Jede Zeile öffnet die zugehörige Entität. Die Farben folgen dem Theme (`--success-color`,
@@ -260,7 +262,7 @@ das sich auch in Ihren eigenen Automatisierungen nutzen lässt:
 | `entity_id`, `name` | Problemsensor |
 | `host`, `node_id` | Host |
 | `host_sensor` | `true` für den Sensor Problem des Hosts selbst, `false` für eine Festplatte, ein Dateisystem, ein Vault… |
-| `kind` | `host`, `disk`, `filesystem`, `vault`, `job`, `system`, `gpu`… |
+| `kind` | `host`, `disk`, `filesystem`, `vault`, `phone`, `job`, `system`, `gpu`… |
 | `state`, `previous_state`, `issues`, `previous_issues` | neue und vorherige Werte |
 | `elapsed` | Sekunden im vorherigen Zustand (bei `new_issue`: seit Beginn des Problems) |
 | `since` | Beginn des neuen Zustands (ISO 8601) |
