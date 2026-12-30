@@ -36,7 +36,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install pytest-homeassistant-custom-component "habluetooth<10" asyncssh mypy
+      # habluetooth 10 dropped util.recover_adapter, still patched by the pytest
+      # plugin. Python 3.13 must stay unconstrained: its last Home Assistant pins
+      # a cryptography that habluetooth 9 refuses, and pip backtracks to 2023.
+      - run: pip install pytest-homeassistant-custom-component 'habluetooth<10; python_version >= "3.14"' asyncssh mypy
       - run: python -m mypy custom_components/host_agent --ignore-missing-imports --follow-imports=silent
       - run: python -m pytest tests/integration -q
 
